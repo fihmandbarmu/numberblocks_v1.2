@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Numberblocks 3D: Build 100! (Mega World Edition)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background: #67c8ff;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .numberblock-shadow {
+            box-shadow: 0 6px 0 rgba(0,0,0,0.18), 0 10px 22px rgba(0,0,0,0.18);
+        }
+        .numberblock-btn {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, opacity 0.2s ease;
+        }
+        .numberblock-btn:active:not(:disabled) {
+            transform: translateY(4px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.2);
+        }
+        .numberblock-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.4) translateY(20px); opacity: 0; }
+            70% { transform: scale(1.08) translateY(-4px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        @keyframes floatUpFade {
+            0% { transform: translate(-50%, 0) scale(0.75); opacity: 1; }
+            50% { transform: translate(-50%, -45px) scale(1.25); opacity: 1; }
+            100% { transform: translate(-50%, -85px) scale(1); opacity: 0; }
+        }
+        .animate-pop {
+            animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        .floating-plus {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 700;
+            text-shadow: 0 3px 0 #ffffff, 0 -2px 0 #ffffff, 2px 0 0 #ffffff, -2px 0 0 #ffffff, 0 5px 10px rgba(0,0,0,0.25);
+            animation: floatUpFade 0.95s ease-out forwards;
+            z-index: 40;
+        }
+        .hundred-cell {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 2px;
+            transition: background-color 0.25s ease, transform 0.25s ease;
+        }
+        .hundred-cell.filled {
+            transform: scale(1.04);
+        }
+        #joystick-zone {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Main 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Floating "+1!" / "-3!" Effects Container -->
+    <div id="floating-effects" class="fixed inset-0 pointer-events-none overflow-hidden z-30"></div>
+
+    <!-- Top HUD -->
+    <div class="fixed top-0 left-0 right-0 p-2.5 sm:p-4 flex items-start justify-between pointer-events-none z-20 gap-2">
+        <!-- Left: Current Numberling, Counter & Status Pills -->
+        <div class="flex flex-col gap-2 pointer-events-auto max-w-[60vw] sm:max-w-md">
+            <div class="bg-white/95 backdrop-blur-md rounded-3xl px-3.5 py-2 sm:px-5 sm:py-2.5 border-4 border-red-500 numberblock-shadow flex items-center gap-3">
+                <div id="hud-numberling-badge" class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-red-500 text-white flex items-center justify-center text-xl sm:text-3xl font-bold shadow-inner border-2 border-red-700 shrink-0">
+                    1
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">Numberblock</span>
+                        <span id="hud-zone-badge" class="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            🌻 Sunny Meadow
+                        </span>
+                    </div>
+                    <div class="text-xl sm:text-3xl font-bold text-slate-800 leading-tight">
+                        <span id="hud-count" class="text-red-500">1</span>
+                        <span class="text-slate-400 text-base sm:text-2xl">/ 1,999</span>
+                    </div>
+                    <div class="text-[11px] sm:text-xs font-bold text-slate-600 mt-0.5 flex flex-wrap gap-x-2">
+                        <span>Ones Found: <span id="hud-ones-found" class="text-red-500">0</span> / 1,999</span>
+                        <span>• Runaways: <span id="hud-runaways-count" class="text-amber-600">0</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Equation & Proximity Pulse Pill -->
+            <div class="flex flex-wrap gap-1.5">
+                <div id="equation-pill" class="bg-amber-300/95 border-2 border-amber-500 text-amber-950 font-bold text-xs sm:text-sm px-3.5 py-1 rounded-2xl shadow-md">
+                    1 = One! Bump into obstacles = lose 3 (or stay if under 3) &amp; Ones run away!
+                </div>
+                <div id="pulse-pill" class="hidden bg-indigo-600/95 border-2 border-indigo-300 text-white font-bold text-xs sm:text-sm px-3.5 py-1 rounded-2xl shadow-md">
+                    📡 Listening...
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Collapsible 6-Zone Tracker, 10x10 Hundred Square & Controls -->
+        <div class="flex items-start gap-2 pointer-events-auto">
+            <!-- Collapsible Zone Tracker Card -->
+            <div class="bg-white/95 backdrop-blur-md rounded-2xl border-4 border-sky-500 numberblock-shadow overflow-hidden">
+                <button id="btn-toggle-zones" class="w-full px-3 py-2 bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs sm:text-sm flex items-center justify-between gap-2 cursor-pointer">
+                    <span>🗺️ Zones (<span id="zones-remaining-total">1,999</span> left)</span>
+                    <span id="zone-chevron">▼</span>
+                </button>
+                <div id="zone-tracker-body" class="p-2.5 flex flex-col gap-1.5 text-xs sm:text-[13px] min-w-[165px] sm:min-w-[205px]">
+                    <!-- Populated dynamically by JS -->
+                </div>
+            </div>
+
+            <!-- Mini 10x10 Hundred Square Grid (Desktop/Tablet) -->
+            <div class="hidden lg:flex flex-col items-center bg-white/95 backdrop-blur-md p-2 rounded-2xl border-4 border-red-500 numberblock-shadow">
+                <div class="text-[10px] font-bold text-red-600 uppercase tracking-wider mb-1">100 Square</div>
+                <div id="hundred-grid" class="grid grid-cols-10 gap-[2px] w-24 h-24 bg-slate-200 p-1 rounded-lg border border-slate-300"></div>
+            </div>
+
+            <!-- Action Buttons (Map, Giggle Pulse, Sound, Reset) -->
+            <div class="flex flex-col gap-1.5">
+                <button id="btn-map" title="World Map (Press M)" class="numberblock-btn bg-emerald-500 hover:bg-emerald-400 text-white border-b-4 border-emerald-700 font-bold px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl shadow-lg flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer">
+                    <span class="text-base sm:text-lg">🌍</span>
+                    <span>Map (M)</span>
+                </button>
+                <button id="btn-hint" title="Giggle Pulse Radar (Press H)" class="numberblock-btn bg-yellow-400 hover:bg-yellow-300 text-yellow-950 border-b-4 border-yellow-600 font-bold px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl shadow-lg flex items-center gap-1.5 text-xs sm:text-sm cursor-pointer">
+                    <span class="text-base sm:text-lg">📡</span>
+                    <span id="radar-btn-label">Giggle Pulse</span>
+                </button>
+                <div class="flex gap-1.5 justify-end">
+                    <button id="btn-sound" title="Toggle Sound" class="numberblock-btn bg-white hover:bg-slate-50 text-slate-700 border-b-4 border-slate-300 font-bold p-2 sm:p-2.5 rounded-2xl shadow-md text-base cursor-pointer">
+                        🔊
+                    </button>
+                    <button id="btn-reset" title="Restart Game" class="numberblock-btn bg-white hover:bg-slate-50 text-slate-700 border-b-4 border-slate-300 font-bold p-2 sm:p-2.5 rounded-2xl shadow-md text-base cursor-pointer">
+                        🔄
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Controls Helper & Touch Controls -->
+    <div class="fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 flex items-end justify-between pointer-events-none z-20">
+        <!-- Touch Joystick -->
+        <div id="joystick-zone" class="pointer-events-auto relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-white/35 backdrop-blur-sm border-4 border-white/70 flex items-center justify-center shadow-lg md:opacity-75 hover:opacity-100 transition-opacity">
+            <div id="joystick-knob" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-red-500 border-4 border-white shadow-md transform translate-x-0 translate-y-0"></div>
+        </div>
+
+        <!-- Center Desktop Hint Pill -->
+        <div class="hidden md:flex items-center gap-2.5 bg-white/90 backdrop-blur-md px-4 py-2 rounded-full border-2 border-white shadow-md text-slate-700 font-semibold text-xs lg:text-sm">
+            <span>🎮 <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">WASD</kbd> Move</span>
+            <span>•</span>
+            <span>⚡ <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">Shift</kbd> Sprint</span>
+            <span>•</span>
+            <span>⬆️ <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">Space</kbd> Triple Jump (×3)</span>
+            <span>•</span>
+            <span>🌍 <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">M</kbd> World Map</span>
+            <span>•</span>
+            <span>📡 <kbd class="bg-slate-200 px-1.5 py-0.5 rounded">H</kbd> Pulse</span>
+        </div>
+
+        <!-- Right Touch Buttons: Sprint + Triple Jump -->
+        <div class="pointer-events-auto flex items-center gap-2.5">
+            <button id="btn-sprint" class="numberblock-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-amber-400 hover:bg-amber-300 active:bg-amber-500 border-4 border-white border-b-6 border-b-amber-600 text-amber-950 font-bold text-xs sm:text-sm shadow-xl flex flex-col items-center justify-center cursor-pointer">
+                <span>⚡</span>
+                <span>RUN</span>
+            </button>
+            <button id="btn-jump" class="numberblock-btn w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-emerald-400 hover:bg-emerald-300 active:bg-emerald-500 border-4 border-white border-b-8 border-b-emerald-600 text-white font-bold text-base sm:text-xl shadow-xl flex flex-col items-center justify-center cursor-pointer leading-tight">
+                <span>JUMP</span>
+                <span id="jump-dots" class="text-xs tracking-widest text-emerald-100">●●●</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- World Map Overlay (Toggle with M) -->
+    <div id="map-modal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 z-50">
+        <div class="bg-white rounded-[2rem] max-w-4xl w-full p-4 sm:p-6 border-8 border-emerald-500 shadow-2xl animate-pop flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 flex items-center gap-2">
+                        <span>🌍 World Map</span>
+                        <span class="text-xs sm:text-sm font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                            3456 × 3458
+                        </span>
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-500">Press <kbd class="bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">M</kbd> or click Close to resume.</p>
+                </div>
+                <button id="btn-close-map" class="numberblock-btn px-4 py-2 rounded-2xl bg-red-500 hover:bg-red-400 text-white font-bold border-b-4 border-red-700 cursor-pointer">
+                    ✕ Close
+                </button>
+            </div>
+
+            <div class="relative w-full aspect-[3456/3458] max-h-[65vh] mx-auto rounded-2xl overflow-hidden border-4 border-slate-300 bg-sky-100 shadow-inner">
+                <canvas id="world-map-canvas" width="900" height="900" class="w-full h-full object-contain block"></canvas>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-700 bg-slate-100 px-4 py-2.5 rounded-2xl">
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-3.5 h-3.5 rounded-full bg-red-600 border-2 border-white shadow"></span>
+                    <span>You (Numberblock)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-3 h-3 rounded-full bg-rose-500"></span>
+                    <span>Hiding Ones</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-amber-700"></span>
+                    <span>Runaway Ones (Chase &amp; Catch!)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-3 h-3 rounded-sm bg-slate-700"></span>
+                    <span>Bump Obstacles (-3)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Welcome Overlay -->
+    <div id="start-modal" class="fixed inset-0 bg-sky-950/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-[2rem] max-w-xl w-full p-6 sm:p-8 border-8 border-red-500 shadow-2xl text-center animate-pop">
+            <div class="flex justify-center gap-1.5 mb-3 flex-wrap">
+                <span class="w-8 h-8 rounded-lg bg-red-500 text-white font-bold flex items-center justify-center shadow">1</span>
+                <span class="w-8 h-8 rounded-lg bg-orange-500 text-white font-bold flex items-center justify-center shadow">2</span>
+                <span class="w-8 h-8 rounded-lg bg-yellow-400 text-yellow-950 font-bold flex items-center justify-center shadow">3</span>
+                <span class="w-8 h-8 rounded-lg bg-green-500 text-white font-bold flex items-center justify-center shadow">4</span>
+                <span class="w-8 h-8 rounded-lg bg-sky-400 text-white font-bold flex items-center justify-center shadow">5</span>
+                <span class="w-8 h-8 rounded-lg bg-purple-600 text-white font-bold flex items-center justify-center shadow">6</span>
+                <span class="w-8 h-8 rounded-lg bg-gradient-to-t from-red-500 via-yellow-400 to-purple-500 text-white font-bold flex items-center justify-center shadow">7</span>
+                <span class="w-8 h-8 rounded-lg bg-pink-500 text-white font-bold flex items-center justify-center shadow">8</span>
+                <span class="w-8 h-8 rounded-lg bg-gray-400 text-white font-bold flex items-center justify-center shadow">9</span>
+                <span class="w-8 h-8 rounded-lg bg-white border-2 border-red-500 text-red-600 font-bold flex items-center justify-center shadow">10</span>
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-slate-800 mb-2">
+                Numberblocks 3D:<br><span class="text-red-500">1,999 Ones Hide &amp; Seek!</span>
+            </h1>
+            <p class="text-slate-600 text-sm sm:text-base mb-4 leading-relaxed">
+                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!) and the remaining Ones <strong>run away</strong>—catch them before they escape! Press <strong>M</strong> anytime for the <strong>World Map</strong>.
+            </p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-700 bg-slate-100 p-3 rounded-2xl mb-5 text-left">
+                <div>🌻 Sunny Meadow</div>
+                <div>🌲 Whispering Forest</div>
+                <div>🌿 Emerald Hedge Maze</div>
+                <div>🏰 Block Fortress</div>
+                <div>💧 Crystal Pond &amp; Falls</div>
+                <div>🌈 Rainbow Canyon</div>
+            </div>
+            <button id="btn-start" class="numberblock-btn w-full py-4 rounded-2xl bg-red-500 hover:bg-red-400 text-white font-bold text-2xl border-b-6 border-red-700 shadow-xl cursor-pointer">
+                Start Exploring! 🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- Victory 1,999 Celebration Overlay -->
+    <div id="victory-modal" class="hidden fixed inset-0 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 z-50 pointer-events-auto">
+        <div class="bg-white/95 rounded-[2rem] max-w-md w-full p-6 sm:p-8 border-8 border-red-500 shadow-2xl text-center animate-pop">
+            <div class="inline-block px-4 py-1 rounded-full bg-red-100 text-red-600 font-bold text-sm uppercase tracking-wider mb-2">
+                All 1,999 Ones Found!
+            </div>
+            <h2 class="text-4xl sm:text-5xl font-bold text-red-500 mb-2">
+                1,999 ONES FOUND!
+            </h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-5">
+                UNBELIEVABLE! You tracked down every single one of the <strong>1,999 hiding Numberblock Ones</strong> across the entire <strong>3456×3458</strong> world!
+            </p>
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button id="btn-keep-exploring" class="numberblock-btn flex-1 py-3.5 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-lg border-b-4 border-amber-600 cursor-pointer">
+                    Celebrate More! 🎉
+                </button>
+                <button id="btn-play-again" class="numberblock-btn flex-1 py-3.5 px-4 rounded-2xl bg-red-500 hover:bg-red-400 text-white font-bold text-lg border-b-4 border-red-700 cursor-pointer">
+                    Play Again 🔄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * NUMBERBLOCKS 3D: BUILD 100! (MEGA 6-ZONE HIDE & SEEK EDITION)
+         * ============================================================================
+         */
+
+        // --- 1. WEB AUDIO API SOUND SYNTHESIZER ---
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00];
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            playTone(freq, type = 'sine', duration = 0.25, delay = 0, volume = 0.2) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(volume, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.03);
+            }
+
+            playFootstep(sprint = false) {
+                if (this.muted) return;
+                this.playTone(sprint ? 145 : 115, 'triangle', 0.06, 0, 0.05);
+            }
+
+            playGiggle() {
+                if (this.muted) return;
+                this.playTone(784, 'sine', 0.09, 0, 0.08);
+                this.playTone(987.77, 'sine', 0.11, 0.09, 0.09);
+            }
+
+            playBump() {
+                if (this.muted) return;
+                this.playTone(150, 'sawtooth', 0.18, 0, 0.18);
+                this.playTone(105, 'square', 0.22, 0.05, 0.14);
+            }
+
+            playCollect(newCount) {
+                if (this.muted) return;
+                this.init();
+                const noteIdx = (newCount - 1) % 10;
+                const baseFreq = this.scale[noteIdx];
+                this.playTone(baseFreq, 'triangle', 0.28, 0, 0.26);
+                this.playTone(baseFreq * 1.5, 'sine', 0.32, 0.05, 0.15);
+
+                if (newCount === 100) {
+                    this.playHundredFanfare();
+                } else if (newCount % 10 === 0) {
+                    this.playTenFanfare();
+                }
+            }
+
+            playTenFanfare() {
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((n, i) => {
+                    this.playTone(n, 'triangle', 0.35, 0.1 + i * 0.08, 0.24);
+                });
+            }
+
+            playZoneClear() {
+                const notes = [440, 554.37, 659.25, 880];
+                notes.forEach((n, i) => {
+                    this.playTone(n, 'sine', 0.3, 0.05 + i * 0.07, 0.22);
+                });
+            }
+
+            playHundredFanfare() {
+                const melody = [
+                    { f: 523.25, d: 0.2, t: 0.0 },
+                    { f: 659.25, d: 0.2, t: 0.15 },
+                    { f: 783.99, d: 0.2, t: 0.30 },
+                    { f: 1046.50, d: 0.45, t: 0.45 },
+                    { f: 880.00, d: 0.2, t: 0.75 },
+                    { f: 1046.50, d: 0.7, t: 0.95 }
+                ];
+                melody.forEach(m => {
+                    this.playTone(m.f, 'triangle', m.d, m.t, 0.28);
+                    this.playTone(m.f * 0.5, 'sine', m.d, m.t, 0.18);
+                });
+            }
+
+            playJump(jumpStage = 1) {
+                if (this.muted) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const startFreq = jumpStage === 1 ? 210 : (jumpStage === 2 ? 290 : 390);
+                const endFreq = jumpStage === 1 ? 460 : (jumpStage === 2 ? 620 : 880);
+                osc.type = jumpStage === 3 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.2);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.24);
+            }
+
+            playPulse(heatLevel) {
+                if (this.muted) return;
+                const base = 360 + heatLevel * 120;
+                this.playTone(base, 'sine', 0.18, 0, 0.18);
+                this.playTone(base * 1.25, 'sine', 0.24, 0.12, 0.18);
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        // --- 2. AUTHENTIC NUMBERBLOCKS COLORS & FACIAL FEATURES ---
+        const NB_COLORS = {
+            1: 0xef2323,
+            2: 0xff7b00,
+            3: 0xffd500,
+            4: 0x22c55e,
+            5: 0x29b6f6,
+            6: 0x7e22ce,
+            7: [0xef2323, 0xff7b00, 0xffd500, 0x22c55e, 0x29b6f6, 0x4f46e5, 0xa855f7],
+            8: 0xec4899,
+            9: [0xd1d5db, 0x9ca3af, 0x6b7280],
+            10: 0xffffff
+        };
+
+        const DECADE_PALETTE = {
+            10: { main: 0xffffff, border: 0xef2323, accent: 0xef2323 },
+            20: { main: 0xfdba74, border: 0xea580c, accent: 0xf97316 },
+            30: { main: 0xfef08a, border: 0xca8a04, accent: 0xeab308 },
+            40: { main: 0x86efac, border: 0x16a34a, accent: 0x22c55e },
+            50: { main: 0x7dd3fc, border: 0x0284c7, accent: 0x0ea5e9 },
+            60: { main: 0xc084fc, border: 0x7e22ce, accent: 0x9333ea },
+            70: { main: 0xfef08a, border: 0x6366f1, accent: 0xef2323, rainbowCols: [0xfca5a5, 0xfdba74, 0xfef08a, 0x86efac, 0x7dd3fc, 0xa5b4fc, 0xd8b4fe] },
+            80: { main: 0xf9a8d4, border: 0xdb2777, accent: 0xec4899 },
+            90: { main: 0xd1d5db, border: 0x4b5563, accent: 0x6b7280 }
+        };
+
+        const NB_HEX_CSS = {
+            1: '#ef2323',
+            2: '#ff7b00',
+            3: '#ffd500',
+            4: '#22c55e',
+            5: '#29b6f6',
+            6: '#7e22ce',
+            7: '#a855f7',
+            8: '#ec4899',
+            9: '#9ca3af',
+            0: '#ef2323'
+        };
+
+        function createNumberlingTexture(num) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 160;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const text = String(num);
+            ctx.font = 'bold 116px "Fredoka", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            ctx.lineWidth = 22;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineJoin = 'round';
+            ctx.strokeText(text, 128, 86);
+
+            ctx.lineWidth = 10;
+            ctx.strokeStyle = '#ffffff';
+            ctx.strokeText(text, 128, 86);
+
+            const rem = num % 10;
+            ctx.fillStyle = num === 100 ? '#ef2323' : (rem === 0 ? '#ef2323' : NB_HEX_CSS[rem]);
+            ctx.fillText(text, 128, 86);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createNumberBlockCube(fillColor, borderOrRed = false, size = 1.0) {
+            const borderColor = borderOrRed === true ? 0xef2323 : (typeof borderOrRed === 'number' ? borderOrRed : null);
+            const hasTrim = borderColor !== null;
+
+            const group = new THREE.Group();
+            const geom = new THREE.BoxGeometry(size * 0.96, size * 0.96, size * 0.96);
+            const mat = new THREE.MeshStandardMaterial({
+                color: fillColor,
+                roughness: 0.25,
+                metalness: 0.04
+            });
+            const mesh = new THREE.Mesh(geom, mat);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            group.add(mesh);
+
+            const studMat = new THREE.MeshStandardMaterial({
+                color: fillColor,
+                roughness: 0.22,
+                metalness: 0.05
+            });
+            const topStud = new THREE.Mesh(
+                new THREE.CylinderGeometry(size * 0.24, size * 0.26, size * 0.07, 20),
+                studMat
+            );
+            topStud.position.y = size * 0.51;
+            topStud.castShadow = true;
+            group.add(topStud);
+
+            const studRim = new THREE.Mesh(
+                new THREE.TorusGeometry(size * 0.25, size * 0.018, 8, 24),
+                new THREE.MeshBasicMaterial({ color: hasTrim ? borderColor : 0x0f172a })
+            );
+            studRim.rotation.x = Math.PI / 2;
+            studRim.position.y = size * 0.54;
+            group.add(studRim);
+
+            const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(size * 0.97, size * 0.97, size * 0.97));
+            const lineMat = new THREE.LineBasicMaterial({
+                color: hasTrim ? borderColor : 0x0f172a,
+                transparent: true,
+                opacity: hasTrim ? 0.95 : 0.42
+            });
+            group.add(new THREE.LineSegments(edges, lineMat));
+
+            if (hasTrim) {
+                const trimMat = new THREE.MeshStandardMaterial({ color: borderColor, roughness: 0.28 });
+                const barThickness = size * 0.075;
+                const barLen = size * 0.985;
+                const hBarGeom = new THREE.BoxGeometry(barLen, barThickness, barLen);
+                const topBar = new THREE.Mesh(hBarGeom, trimMat);
+                topBar.position.y = size * 0.455;
+                const botBar = new THREE.Mesh(hBarGeom, trimMat);
+                botBar.position.y = -size * 0.455;
+
+                const vBarGeom = new THREE.BoxGeometry(barThickness, barLen, barLen);
+                const leftBar = new THREE.Mesh(vBarGeom, trimMat);
+                leftBar.position.x = -size * 0.455;
+                const rightBar = new THREE.Mesh(vBarGeom, trimMat);
+                rightBar.position.x = size * 0.455;
+
+                group.add(topBar, botBar, leftBar, rightBar);
+            }
+            return group;
+        }
+
+        function createNumberblockFace(count) {
+            const faceGroup = new THREE.Group();
+            const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+            const mouthMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d });
+
+            function makeEye(radius = 0.16, borderColor = null) {
+                const eye = new THREE.Group();
+                if (borderColor !== null) {
+                    const rim = new THREE.Mesh(
+                        new THREE.CylinderGeometry(radius * 1.34, radius * 1.34, 0.04, 20),
+                        new THREE.MeshBasicMaterial({ color: borderColor })
+                    );
+                    rim.rotation.x = Math.PI / 2;
+                    eye.add(rim);
+                }
+                const sclera = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.05, 20), whiteMat);
+                sclera.rotation.x = Math.PI / 2;
+                sclera.position.z = 0.01;
+
+                const pupil = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.52, radius * 0.52, 0.06, 16), pupilMat);
+                pupil.rotation.x = Math.PI / 2;
+                pupil.position.set(0.02, 0.01, 0.02);
+
+                const shine = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.18, radius * 0.18, 0.07, 12), whiteMat);
+                shine.rotation.x = Math.PI / 2;
+                shine.position.set(-0.03, 0.05, 0.025);
+
+                eye.add(sclera, pupil, shine);
+                return eye;
+            }
+
+            function makeStarRim(radius = 0.25, color = 0xef2323) {
+                const shape = new THREE.Shape();
+                const spikes = 5;
+                for (let i = 0; i < spikes * 2; i++) {
+                    const r = i % 2 === 0 ? radius : radius * 0.48;
+                    const angle = (i * Math.PI) / spikes - Math.PI / 2;
+                    const x = Math.cos(angle) * r;
+                    const y = Math.sin(angle) * r;
+                    if (i === 0) shape.moveTo(x, y);
+                    else shape.lineTo(x, y);
+                }
+                shape.closePath();
+                return new THREE.Mesh(
+                    new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false }),
+                    new THREE.MeshBasicMaterial({ color })
+                );
+            }
+
+            if (count === 1 || count === 100) {
+                const is100 = count === 100;
+                const oneEye = makeEye(is100 ? 0.34 : 0.21, 0x991b1b);
+                oneEye.position.set(0, is100 ? 0.22 : 0.12, 0);
+                faceGroup.add(oneEye);
+            } else if (count === 2 || count === 12 || count === 20 || count === 22) {
+                const rimCol = (count === 20 || count === 22) ? 0xea580c : 0x7e22ce;
+                const leftEye = makeEye(0.15, rimCol);
+                leftEye.position.set(-0.2, 0.12, 0);
+                const rightEye = makeEye(0.15, rimCol);
+                rightEye.position.set(0.2, 0.12, 0);
+                const bridge = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.14, 0.05, 0.04),
+                    new THREE.MeshBasicMaterial({ color: rimCol })
+                );
+                bridge.position.set(0, 0.14, 0.01);
+                faceGroup.add(leftEye, rightEye, bridge);
+            } else if (count === 4 || count === 14 || count === 40 || count === 44) {
+                const browCol = count >= 40 ? 0x15803d : 0x14532d;
+                const leftEye = makeEye(0.16, 0x16a34a);
+                leftEye.position.set(-0.22, 0.12, 0);
+                const rightEye = makeEye(0.16, 0x16a34a);
+                rightEye.position.set(0.22, 0.12, 0);
+                const browGeom = new THREE.BoxGeometry(0.30, 0.08, 0.05);
+                const browMat = new THREE.MeshBasicMaterial({ color: browCol });
+                const bL = new THREE.Mesh(browGeom, browMat);
+                bL.position.set(-0.22, 0.33, 0.01);
+                const bR = new THREE.Mesh(browGeom, browMat);
+                bR.position.set(0.22, 0.33, 0.01);
+                faceGroup.add(leftEye, rightEye, bL, bR);
+            } else if (count === 5 || count === 15 || count === 25 || count === 50 || count === 55) {
+                const starCol = count === 25 ? 0xea580c : 0x0284c7;
+                const leftEye = makeEye(0.15, starCol);
+                leftEye.position.set(-0.2, 0.12, 0);
+                const star = makeStarRim(0.25, starCol);
+                star.position.set(0.2, 0.12, -0.01);
+                const starInner = makeEye(0.13, null);
+                starInner.position.set(0.2, 0.12, 0.04);
+                faceGroup.add(leftEye, star, starInner);
+            } else {
+                const leftEye = makeEye(0.15, 0x0f172a);
+                leftEye.position.set(-0.2, 0.12, 0);
+                const rightEye = makeEye(0.15, 0x0f172a);
+                rightEye.position.set(0.2, 0.12, 0);
+                faceGroup.add(leftEye, rightEye);
+            }
+
+            const smile = new THREE.Mesh(
+                new THREE.TorusGeometry(0.14, 0.032, 10, 20, Math.PI),
+                mouthMat
+            );
+            smile.rotation.x = Math.PI;
+            smile.position.set(0, -0.14, 0.01);
+            faceGroup.add(smile);
+
+            return faceGroup;
+        }
+
+        function buildNumberblockCharacter(count) {
+            const root = new THREE.Group();
+            const safeCount = Math.max(1, count);
+
+            if (safeCount <= 10) {
+                const cols = safeCount <= 3 ? 1 : (safeCount <= 6 ? 2 : (safeCount <= 9 ? 3 : 2));
+                const rows = Math.ceil(safeCount / cols);
+                for (let i = 0; i < safeCount; i++) {
+                    const col = i % cols;
+                    const row = Math.floor(i / cols);
+                    let color = NB_COLORS[safeCount] || 0xef2323;
+                    if (safeCount === 7 && Array.isArray(NB_COLORS[7])) {
+                        color = NB_COLORS[7][i % 7];
+                    } else if (safeCount === 9 && Array.isArray(NB_COLORS[9])) {
+                        color = NB_COLORS[9][Math.min(2, Math.floor(i / 3))];
+                    }
+                    const cube = createNumberBlockCube(color, safeCount === 10, 1.0);
+                    cube.position.set(
+                        (col - (cols - 1) / 2) * 1.02,
+                        row * 1.02 + 0.5,
+                        0
+                    );
+                    root.add(cube);
+                }
+            } else {
+                const blocksToShow = Math.min(20, safeCount);
+                const cols = Math.min(5, Math.ceil(Math.sqrt(blocksToShow)));
+                const rows = Math.ceil(blocksToShow / cols);
+                const decadeKey = Math.min(90, Math.floor(safeCount / 10) * 10);
+                const pal = DECADE_PALETTE[decadeKey] || DECADE_PALETTE[10];
+
+                for (let i = 0; i < blocksToShow; i++) {
+                    const col = i % cols;
+                    const row = Math.floor(i / cols);
+                    const c = pal.rainbowCols ? pal.rainbowCols[i % pal.rainbowCols.length] : pal.main;
+                    const cube = createNumberBlockCube(c, pal.border, 0.96);
+                    cube.position.set(
+                        (col - (cols - 1) / 2) * 0.98,
+                        row * 0.98 + 0.5,
+                        0
+                    );
+                    root.add(cube);
+                }
+            }
+
+            const face = createNumberblockFace(safeCount);
+            const topY = safeCount <= 10 ? Math.ceil(safeCount / (safeCount <= 3 ? 1 : (safeCount <= 6 ? 2 : (safeCount <= 9 ? 3 : 2)))) : Math.ceil(Math.min(20, safeCount) / Math.min(5, Math.ceil(Math.sqrt(Math.min(20, safeCount)))));
+            face.position.set(0, Math.min(topY * 0.9, 2.2), 0.56);
+            root.add(face);
+
+            const spriteMat = new THREE.SpriteMaterial({ map: createNumberlingTexture(safeCount), transparent: true });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.position.set(0, Math.min(topY + 0.85, 3.4), 0);
+            sprite.scale.set(1.6, 1.0, 1);
+            root.add(sprite);
+
+            return root;
+        }
+
+        // --- 3. WORLD SETUP (3456 x 3458 ACROSS 6 ZONES) ---
+        const WORLD_W = 3456;
+        const WORLD_D = 3458;
+        const HALF_W = WORLD_W / 2;
+        const HALF_D = WORLD_D / 2;
+        const TOTAL_ONES = 1999;
+
+        const ZONES = [
+            { id: 'meadow', name: 'Sunny Meadow', icon: '🌻', xMin: -HALF_W, xMax: -HALF_W / 3, zMin: -HALF_D, zMax: 0, color: 0x86efac, mapColor: '#86efac', count: 334 },
+            { id: 'forest', name: 'Whispering Forest', icon: '🌲', xMin: -HALF_W / 3, xMax: HALF_W / 3, zMin: -HALF_D, zMax: 0, color: 0x4ade80, mapColor: '#4ade80', count: 333 },
+            { id: 'maze', name: 'Emerald Hedge Maze', icon: '🌿', xMin: HALF_W / 3, xMax: HALF_W, zMin: -HALF_D, zMax: 0, color: 0x34d399, mapColor: '#34d399', count: 333 },
+            { id: 'fortress', name: 'Block Fortress', icon: '🏰', xMin: -HALF_W, xMax: -HALF_W / 3, zMin: 0, zMax: HALF_D, color: 0xfde68a, mapColor: '#fde68a', count: 333 },
+            { id: 'pond', name: 'Crystal Pond & Falls', icon: '💧', xMin: -HALF_W / 3, xMax: HALF_W / 3, zMin: 0, zMax: HALF_D, color: 0x7dd3fc, mapColor: '#7dd3fc', count: 333 },
+            { id: 'canyon', name: 'Rainbow Canyon', icon: '🌈', xMin: HALF_W / 3, xMax: HALF_W, zMin: 0, zMax: HALF_D, color: 0xfdba74, mapColor: '#fdba74', count: 333 }
+        ];
+
+        function getZoneAt(x, z) {
+            for (const zDef of ZONES) {
+                if (x >= zDef.xMin && x <= zDef.xMax && z >= zDef.zMin && z <= zDef.zMax) {
+                    return zDef;
+                }
+            }
+            return ZONES[0];
+        }
+
+        function clampToWorld(x, z, margin = 24) {
+            return {
+                x: Math.max(-HALF_W + margin, Math.min(HALF_W - margin, x)),
+                z: Math.max(-HALF_D + margin, Math.min(HALF_D - margin, z))
+            };
+        }
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x67c8ff);
+        scene.fog = new THREE.FogExp2(0x9be2ff, 0.00055);
+
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.5, 2200);
+
+        // Lights
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x4d7c0f, 0.9);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        dirLight.position.set(450, 700, 380);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 50;
+        dirLight.shadow.camera.far = 2200;
+        const d = 1400;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // Ground plane (3456 x 3458)
+        const groundMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(WORLD_W, WORLD_D),
+            new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.9 })
+        );
+        groundMesh.rotation.x = -Math.PI / 2;
+        groundMesh.receiveShadow = true;
+        scene.add(groundMesh);
+
+        // Zone floor patches for clear visual landmarks
+        ZONES.forEach(zDef => {
+            const zw = zDef.xMax - zDef.xMin;
+            const zd = zDef.zMax - zDef.zMin;
+            const patch = new THREE.Mesh(
+                new THREE.PlaneGeometry(zw - 16, zd - 16),
+                new THREE.MeshStandardMaterial({ color: zDef.color, roughness: 0.88 })
+            );
+            patch.rotation.x = -Math.PI / 2;
+            patch.position.set((zDef.xMin + zDef.xMax) / 2, 0.08, (zDef.zMin + zDef.zMax) / 2);
+            patch.receiveShadow = true;
+            scene.add(patch);
+        });
+
+        // --- 4. BUMPABLE OBSTACLES & RUNAWAY ONES ---
+        // Obstacles have radius for circle collision; bumping into one triggers -3 penalty (if count >= 3) & scatters runaway Ones!
+        const obstacles = [];
+        const obstacleGroup = new THREE.Group();
+        scene.add(obstacleGroup);
+
+        function addObstacle(x, z, radius, height, color, shape = 'cylinder') {
+            let mesh;
+            if (shape === 'box') {
+                mesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(radius * 1.8, height, radius * 1.8),
+                    new THREE.MeshStandardMaterial({ color, roughness: 0.7 })
+                );
+                mesh.position.set(x, height / 2, z);
+            } else {
+                mesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius * 0.85, radius, height, 12),
+                    new THREE.MeshStandardMaterial({ color, roughness: 0.75 })
+                );
+                mesh.position.set(x, height / 2, z);
+            }
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            obstacleGroup.add(mesh);
+            obstacles.push({ x, z, radius, mesh });
+        }
+
+        function populateWorldDecorAndObstacles() {
+            obstacles.length = 0;
+            while (obstacleGroup.children.length > 0) {
+                obstacleGroup.remove(obstacleGroup.children[0]);
+            }
+
+            let seed = 1999;
+            function rand() {
+                seed = (seed * 16807) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+
+            ZONES.forEach((zDef, zIdx) => {
+                const count = 42;
+                for (let i = 0; i < count; i++) {
+                    const x = zDef.xMin + 90 + rand() * (zDef.xMax - zDef.xMin - 180);
+                    const z = zDef.zMin + 90 + rand() * (zDef.zMax - zDef.zMin - 180);
+                    if (Math.hypot(x, z) < 55) continue; // Keep spawn clear
+
+                    if (zIdx === 1 || zIdx === 2) {
+                        // Forest / Hedge blocks
+                        const r = 14 + rand() * 10;
+                        const h = 24 + rand() * 28;
+                        addObstacle(x, z, r, h, zIdx === 2 ? 0x15803d : 0x166534, zIdx === 2 ? 'box' : 'cylinder');
+                    } else if (zIdx === 3) {
+                        // Fortress pillars/blocks
+                        const r = 18 + rand() * 12;
+                        const h = 30 + rand() * 35;
+                        addObstacle(x, z, r, h, 0xd97706, 'box');
+                    } else {
+                        // Rocks / boulders / canyon pillars
+                        const r = 12 + rand() * 14;
+                        const h = 14 + rand() * 24;
+                        addObstacle(x, z, r, h, zIdx === 5 ? 0xea580c : 0x64748b, 'cylinder');
+                    }
+                }
+            });
+        }
+
+        // Hiding Ones (1,999 total)
+        const hidingOnes = [];
+        const hidingGroup = new THREE.Group();
+        scene.add(hidingGroup);
+
+        // Runaway Ones spawned when bumping into obstacles
+        const runawayOnes = [];
+        const runawayGroup = new THREE.Group();
+        scene.add(runawayGroup);
+
+        const oneCubeGeom = new THREE.BoxGeometry(2.2, 2.2, 2.2);
+        const oneMat = new THREE.MeshStandardMaterial({ color: 0xef2323, roughness: 0.25 });
+        const runawayMat = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xd97706, emissiveIntensity: 0.25, roughness: 0.25 });
+
+        function spawnAllHidingOnes() {
+            hidingOnes.length = 0;
+            while (hidingGroup.children.length > 0) {
+                hidingGroup.remove(hidingGroup.children[0]);
+            }
+
+            let seed = 424242;
+            function rand() {
+                seed = (seed * 48271) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+
+            let idCounter = 1;
+            ZONES.forEach(zDef => {
+                for (let i = 0; i < zDef.count; i++) {
+                    const x = zDef.xMin + 35 + rand() * (zDef.xMax - zDef.xMin - 70);
+                    const z = zDef.zMin + 35 + rand() * (zDef.zMax - zDef.zMin - 70);
+                    const mesh = new THREE.Mesh(oneCubeGeom, oneMat);
+                    mesh.position.set(x, 1.2, z);
+                    mesh.castShadow = true;
+                    hidingGroup.add(mesh);
+                    hidingOnes.push({
+                        id: idCounter++,
+                        zoneId: zDef.id,
+                        x,
+                        z,
+                        collected: false,
+                        mesh,
+                        phase: rand() * Math.PI * 2
+                    });
+                }
+            });
+        }
+
+        function spawnRunawayOnes(amount) {
+            let seed = Date.now() % 2147483647;
+            function rand() {
+                seed = (seed * 16807) % 2147483647;
+                return (seed - 1) / 2147483646;
+            }
+
+            for (let i = 0; i < amount; i++) {
+                const angle = rand() * Math.PI * 2;
+                const dist = 35 + rand() * 85;
+                const pos = clampToWorld(player.x + Math.cos(angle) * dist, player.z + Math.sin(angle) * dist, 40);
+                const mesh = new THREE.Mesh(oneCubeGeom, runawayMat);
+                mesh.position.set(pos.x, 1.4, pos.z);
+                mesh.scale.setScalar(1.25);
+                mesh.castShadow = true;
+                runawayGroup.add(mesh);
+
+                const roamAngle = rand() * Math.PI * 2;
+                runawayOnes.push({
+                    x: pos.x,
+                    z: pos.z,
+                    vx: Math.cos(roamAngle) * 26,
+                    vz: Math.sin(roamAngle) * 26,
+                    mesh,
+                    fleeTimer: 0,
+                    phase: rand() * Math.PI * 2
+                });
+            }
+            updateRunawaysHud();
+        }
+
+        function clearRunawayOnes() {
+            runawayOnes.length = 0;
+            while (runawayGroup.children.length > 0) {
+                runawayGroup.remove(runawayGroup.children[0]);
+            }
+            updateRunawaysHud();
+        }
+
+        // --- 5. PLAYER & GAME STATE ---
+        const state = {
+            started: false,
+            mapOpen: false,
+            celebrating: false,
+            count: 1,
+            onesFound: 0,
+            bumpCooldown: 0,
+            pulseTimer: 0,
+            giggleTimer: 2.5
+        };
+
+        const player = {
+            x: 0,
+            y: 0,
+            z: 0,
+            vx: 0,
+            vy: 0,
+            vz: 0,
+            yaw: 0,
+            jumpsUsed: 0,
+            maxJumps: 3,
+            onGround: true,
+            stepAccum: 0,
+            mesh: buildNumberblockCharacter(1)
+        };
+        player.mesh.position.set(0, 0, 0);
+        scene.add(player.mesh);
+
+        function rebuildPlayerMesh() {
+            scene.remove(player.mesh);
+            player.mesh = buildNumberblockCharacter(state.count);
+            player.mesh.position.set(player.x, player.y, player.z);
+            player.mesh.rotation.y = player.yaw;
+            scene.add(player.mesh);
+        }
+
+        // --- 6. UI & FLOATING POPUPS ---
+        const hudCountEl = document.getElementById('hud-count');
+        const hudOnesFoundEl = document.getElementById('hud-ones-found');
+        const hudRunawaysCountEl = document.getElementById('hud-runaways-count');
+        const hudBadgeEl = document.getElementById('hud-numberling-badge');
+        const hudZoneBadgeEl = document.getElementById('hud-zone-badge');
+        const equationPillEl = document.getElementById('equation-pill');
+        const pulsePillEl = document.getElementById('pulse-pill');
+        const zonesRemainingTotalEl = document.getElementById('zones-remaining-total');
+        const zoneTrackerBodyEl = document.getElementById('zone-tracker-body');
+        const hundredGridEl = document.getElementById('hundred-grid');
+        const jumpDotsEl = document.getElementById('jump-dots');
+        const floatingEffectsEl = document.getElementById('floating-effects');
+        const mapModalEl = document.getElementById('map-modal');
+        const mapCanvas = document.getElementById('world-map-canvas');
+        const mapCtx = mapCanvas.getContext('2d');
+
+        // Build 10x10 Hundred Square
+        const hundredCells = [];
+        for (let i = 0; i < 100; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'hundred-cell bg-white';
+            hundredGridEl.appendChild(cell);
+            hundredCells.push(cell);
+        }
+
+        function spawnFloatingText(text, colorHex = '#ff2e2e') {
+            const el = document.createElement('div');
+            el.className = 'floating-plus text-2xl sm:text-4xl';
+            el.textContent = text;
+            el.style.color = colorHex;
+            el.style.left = `${45 + (Math.random() - 0.5) * 14}%`;
+            el.style.top = `${42 + (Math.random() - 0.5) * 8}%`;
+            floatingEffectsEl.appendChild(el);
+            setTimeout(() => el.remove(), 980);
+        }
+
+        function updateRunawaysHud() {
+            hudRunawaysCountEl.textContent = String(runawayOnes.length);
+        }
+
+        function updateHud() {
+            hudCountEl.textContent = String(state.count);
+            hudOnesFoundEl.textContent = String(state.onesFound);
+            updateRunawaysHud();
+
+            hudBadgeEl.textContent = String(state.count);
+            const rem = state.count % 10;
+            const badgeColor = state.count === 100 ? '#ef2323' : (rem === 0 ? '#ef2323' : NB_HEX_CSS[rem]);
+            hudBadgeEl.style.backgroundColor = badgeColor;
+            hudBadgeEl.style.color = (state.count === 3 || rem === 3) ? '#0f172a' : '#ffffff';
+
+            const curZone = getZoneAt(player.x, player.z);
+            hudZoneBadgeEl.textContent = `${curZone.icon} ${curZone.name}`;
+
+            const filledCount = Math.min(100, state.count);
+            for (let i = 0; i < 100; i++) {
+                if (i < filledCount) {
+                    hundredCells[i].classList.add('filled');
+                    hundredCells[i].style.backgroundColor = badgeColor;
+                } else {
+                    hundredCells[i].classList.remove('filled');
+                    hundredCells[i].style.backgroundColor = '#ffffff';
+                }
+            }
+
+            const remainingTotal = Math.max(0, TOTAL_ONES - state.onesFound);
+            zonesRemainingTotalEl.textContent = String(remainingTotal);
+
+            zoneTrackerBodyEl.innerHTML = '';
+            ZONES.forEach(zDef => {
+                const leftInZone = hidingOnes.filter(o => o.zoneId === zDef.id && !o.collected).length;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 font-bold text-slate-700';
+                row.innerHTML = `<span>${zDef.icon} ${zDef.name.split(' ')[0]}</span><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800">${leftInZone}</span>`;
+                zoneTrackerBodyEl.appendChild(row);
+            });
+        }
+
+        function updateJumpDots() {
+            const left = Math.max(0, player.maxJumps - player.jumpsUsed);
+            jumpDotsEl.textContent = '●'.repeat(left) + '○'.repeat(player.maxJumps - left);
+        }
+
+        // --- 7. BUMP PENALTY (-3), LESS-THAN-3 STAY RULE & RUNAWAY ONES ---
+        function handleObstacleBump(obs) {
+            if (state.bumpCooldown > 0 || !state.started) return;
+            state.bumpCooldown = 1.05;
+            sfx.playBump();
+
+            // Push player gently away from obstacle
+            const dx = player.x - obs.x;
+            const dz = player.z - obs.z;
+            const dist = Math.max(0.01, Math.hypot(dx, dz));
+            const nx = dx / dist;
+            const nz = dz / dist;
+            const clamped = clampToWorld(player.x + nx * 14, player.z + nz * 14, 26);
+            player.x = clamped.x;
+            player.z = clamped.z;
+            player.vx = nx * 18;
+            player.vz = nz * 18;
+
+            // Rule: If you are less than 3, you stay! Otherwise lose 3.
+            if (state.count < 3) {
+                spawnFloatingText('Stay! (< 3)', '#0284c7');
+                equationPillEl.textContent = `Bumped! You are ${state.count} (less than 3) — you stay!`;
+            } else {
+                const prev = state.count;
+                state.count = Math.max(1, state.count - 3);
+                const lost = prev - state.count;
+                rebuildPlayerMesh();
+                spawnFloatingText(`-${lost}! Runaway!`, '#dc2626');
+                equationPillEl.textContent = `${prev} - ${lost} = ${state.count}! Watch out — remaining Ones run away!`;
+            }
+
+            // Remaining Ones get spooked and run away (spawn runaway Ones to catch!)
+            const remainingHiding = Math.max(0, TOTAL_ONES - state.onesFound);
+            if (remainingHiding > 0) {
+                const toSpawn = Math.min(8, remainingHiding, Math.max(2, state.count));
+                spawnRunawayOnes(toSpawn);
+            }
+
+            updateHud();
+        }
+
+        function updateRunawayOnes(dt) {
+            for (let i = runawayOnes.length - 1; i >= 0; i--) {
+                const r = runawayOnes[i];
+                r.phase += dt * 10;
+
+                const dxP = r.x - player.x;
+                const dzP = r.z - player.z;
+                const distP = Math.hypot(dxP, dzP);
+
+                // Catch runaway One when close
+                if (distP < 5.5) {
+                    runawayGroup.remove(r.mesh);
+                    runawayOnes.splice(i, 1);
+                    state.count += 1;
+                    state.onesFound += 1;
+                    rebuildPlayerMesh();
+                    sfx.playCollect(state.count);
+                    spawnFloatingText('Caught +1!', '#16a34a');
+                    equationPillEl.textContent = `Caught a runaway One! Now ${state.count}!`;
+                    updateHud();
+                    continue;
+                }
+
+                // Run away fast when player approaches, otherwise scurry around
+                if (distP < 120 && distP > 0.01) {
+                    r.fleeTimer = 1.6;
+                    const fleeSpeed = 52;
+                    r.vx = (dxP / distP) * fleeSpeed;
+                    r.vz = (dzP / distP) * fleeSpeed;
+                } else if (r.fleeTimer > 0) {
+                    r.fleeTimer -= dt;
+                } else {
+                    // Gentle zig-zag scurry
+                    const turn = Math.sin(r.phase * 0.4) * 1.4 * dt;
+                    const cos = Math.cos(turn);
+                    const sin = Math.sin(turn);
+                    const nvx = r.vx * cos - r.vz * sin;
+                    const nvz = r.vx * sin + r.vz * cos;
+                    const spd = 24;
+                    const len = Math.max(0.01, Math.hypot(nvx, nvz));
+                    r.vx = (nvx / len) * spd;
+                    r.vz = (nvz / len) * spd;
+                }
+
+                const next = clampToWorld(r.x + r.vx * dt, r.z + r.vz * dt, 30);
+                if (next.x !== r.x + r.vx * dt) r.vx *= -1;
+                if (next.z !== r.z + r.vz * dt) r.vz *= -1;
+                r.x = next.x;
+                r.z = next.z;
+
+                r.mesh.position.set(r.x, 1.4 + Math.abs(Math.sin(r.phase)) * 1.2, r.z);
+                r.mesh.rotation.y += dt * 4;
+            }
+            updateRunawaysHud();
+        }
+
+        // --- 8. WORLD MAP RENDERER (PRESS M) ---
+        function toggleWorldMap(forceState = null) {
+            if (!state.started && forceState === true) return;
+            const nextOpen = typeof forceState === 'boolean' ? forceState : !state.mapOpen;
+            state.mapOpen = nextOpen;
+            mapModalEl.classList.toggle('hidden', !state.mapOpen);
+            if (state.mapOpen) {
+                renderWorldMap();
+            }
+        }
+
+        function worldToMap(wx, wz) {
+            const mx = ((wx + HALF_W) / WORLD_W) * mapCanvas.width;
+            const my = ((wz + HALF_D) / WORLD_D) * mapCanvas.height;
+            return { x: mx, y: my };
+        }
+
+        function renderWorldMap() {
+            const w = mapCanvas.width;
+            const h = mapCanvas.height;
+            mapCtx.clearRect(0, 0, w, h);
+
+            // Draw 6 zones
+            ZONES.forEach(zDef => {
+                const topLeft = worldToMap(zDef.xMin, zDef.zMin);
+                const botRight = worldToMap(zDef.xMax, zDef.zMax);
+                mapCtx.fillStyle = zDef.mapColor;
+                mapCtx.fillRect(topLeft.x, topLeft.y, botRight.x - topLeft.x, botRight.y - topLeft.y);
+
+                mapCtx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
+                mapCtx.lineWidth = 2;
+                mapCtx.strokeRect(topLeft.x, topLeft.y, botRight.x - topLeft.x, botRight.y - topLeft.y);
+
+                mapCtx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                mapCtx.font = 'bold 20px "Fredoka", sans-serif';
+                mapCtx.textAlign = 'center';
+                mapCtx.fillText(`${zDef.icon} ${zDef.name}`, (topLeft.x + botRight.x) / 2, topLeft.y + 30);
+            });
+
+            // Draw bump obstacles
+            mapCtx.fillStyle = 'rgba(51, 65, 85, 0.65)';
+            obstacles.forEach(obs => {
+                const p = worldToMap(obs.x, obs.z);
+                const r = Math.max(2.5, (obs.radius / WORLD_W) * w);
+                mapCtx.beginPath();
+                mapCtx.arc(p.x, p.y, r, 0, Math.PI * 2);
+                mapCtx.fill();
+            });
+
+            // Draw remaining hiding Ones
+            mapCtx.fillStyle = '#ef4444';
+            hidingOnes.forEach(o => {
+                if (o.collected) return;
+                const p = worldToMap(o.x, o.z);
+                mapCtx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+            });
+
+            // Draw runaway Ones
+            mapCtx.fillStyle = '#f59e0b';
+            mapCtx.strokeStyle = '#78350f';
+            mapCtx.lineWidth = 1.5;
+            runawayOnes.forEach(r => {
+                const p = worldToMap(r.x, r.z);
+                mapCtx.beginPath();
+                mapCtx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
+                mapCtx.fill();
+                mapCtx.stroke();
+            });
+
+            // Draw player marker + direction
+            const pp = worldToMap(player.x, player.z);
+            mapCtx.save();
+            mapCtx.translate(pp.x, pp.y);
+            mapCtx.rotate(-player.yaw);
+
+            mapCtx.fillStyle = '#dc2626';
+            mapCtx.strokeStyle = '#ffffff';
+            mapCtx.lineWidth = 3;
+            mapCtx.beginPath();
+            mapCtx.arc(0, 0, 9, 0, Math.PI * 2);
+            mapCtx.fill();
+            mapCtx.stroke();
+
+            mapCtx.fillStyle = '#ffffff';
+            mapCtx.beginPath();
+            mapCtx.moveTo(0, -14);
+            mapCtx.lineTo(-6, -4);
+            mapCtx.lineTo(6, -4);
+            mapCtx.closePath();
+            mapCtx.fill();
+            mapCtx.restore();
+        }
+
+        // --- 9. CONTROLS (KEYBOARD, JOYSTICK, BUTTONS, CAMERA) ---
+        const keys = {};
+        let sprintHeld = false;
+        let camYaw = 0;
+        let camPitch = 0.42;
+        let camDist = 24;
+        let isDraggingCam = false;
+        let lastPointerX = 0;
+        let lastPointerY = 0;
+
+        function triggerJump() {
+            if (!state.started || state.mapOpen) return;
+            if (player.jumpsUsed < player.maxJumps) {
+                player.jumpsUsed += 1;
+                player.onGround = false;
+                player.vy = player.jumpsUsed === 3 ? 28 : 21;
+                sfx.playJump(player.jumpsUsed);
+                updateJumpDots();
+            }
+        }
+
+        function triggerGigglePulse() {
+            if (!state.started || state.mapOpen) return;
+            let nearest = null;
+            let minDist = Infinity;
+            hidingOnes.forEach(o => {
+                if (o.collected) return;
+                const d = Math.hypot(o.x - player.x, o.z - player.z);
+                if (d < minDist) {
+                    minDist = d;
+                    nearest = o;
+                }
+            });
+            runawayOnes.forEach(r => {
+                const d = Math.hypot(r.x - player.x, r.z - player.z);
+                if (d < minDist) {
+                    minDist = d;
+                    nearest = r;
+                }
+            });
+
+            pulsePillEl.classList.remove('hidden');
+            state.pulseTimer = 3.2;
+            if (!nearest) {
+                pulsePillEl.textContent = '📡 All Ones found!';
+                sfx.playPulse(3);
+                return;
+            }
+            const heat = minDist < 120 ? 3 : (minDist < 420 ? 2 : 1);
+            const heatLabel = heat === 3 ? '🔥 Hot!' : (heat === 2 ? '🌤️ Warm' : '❄️ Cool');
+            pulsePillEl.textContent = `📡 Nearest One: ${Math.round(minDist)}m away (${heatLabel})`;
+            sfx.playPulse(heat);
+        }
+
+        window.addEventListener('keydown', e => {
+            const code = e.code;
+            keys[code] = true;
+
+            if (code === 'KeyM') {
+                e.preventDefault();
+                toggleWorldMap();
+                return;
+            }
+            if (code === 'Escape' && state.mapOpen) {
+                toggleWorldMap(false);
+                return;
+            }
+            if (!state.started || state.mapOpen) return;
+
+            if (code === 'Space') {
+                e.preventDefault();
+                triggerJump();
+            } else if (code === 'KeyH') {
+                triggerGigglePulse();
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        // Camera drag & wheel
+        canvas.addEventListener('pointerdown', e => {
+            if (e.target.closest('#joystick-zone')) return;
+            isDraggingCam = true;
+            lastPointerX = e.clientX;
+            lastPointerY = e.clientY;
+        });
+
+        window.addEventListener('pointermove', e => {
+            if (!isDraggingCam) return;
+            const dx = e.clientX - lastPointerX;
+            const dy = e.clientY - lastPointerY;
+            lastPointerX = e.clientX;
+            lastPointerY = e.clientY;
+            camYaw -= dx * 0.006;
+            camPitch = Math.max(0.15, Math.min(1.15, camPitch + dy * 0.005));
+        });
+
+        window.addEventListener('pointerup', () => {
+            isDraggingCam = false;
+        });
+
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            camDist = Math.max(10, Math.min(85, camDist + e.deltaY * 0.025));
+        }, { passive: false });
+
+        // Joystick
+        const joystickZone = document.getElementById('joystick-zone');
+        const joystickKnob = document.getElementById('joystick-knob');
+        let joyActive = false;
+        let joyVec = { x: 0, y: 0 };
+
+        function updateJoystick(clientX, clientY) {
+            const rect = joystickZone.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxR = rect.width * 0.36;
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            joyVec.x = dx / maxR;
+            joyVec.y = dy / maxR;
+        }
+
+        joystickZone.addEventListener('pointerdown', e => {
+            e.stopPropagation();
+            joyActive = true;
+            joystickZone.setPointerCapture(e.pointerId);
+            updateJoystick(e.clientX, e.clientY);
+        });
+
+        joystickZone.addEventListener('pointermove', e => {
+            if (!joyActive) return;
+            updateJoystick(e.clientX, e.clientY);
+        });
+
+        function resetJoystick() {
+            joyActive = false;
+            joyVec.x = 0;
+            joyVec.y = 0;
+            joystickKnob.style.transform = 'translate(0px, 0px)';
+        }
+
+        joystickZone.addEventListener('pointerup', resetJoystick);
+        joystickZone.addEventListener('pointercancel', resetJoystick);
+
+        // UI Buttons
+        document.getElementById('btn-jump').addEventListener('click', triggerJump);
+        const btnSprint = document.getElementById('btn-sprint');
+        btnSprint.addEventListener('pointerdown', () => { sprintHeld = true; });
+        window.addEventListener('pointerup', () => { sprintHeld = false; });
+
+        document.getElementById('btn-map').addEventListener('click', () => toggleWorldMap());
+        document.getElementById('btn-close-map').addEventListener('click', () => toggleWorldMap(false));
+        document.getElementById('btn-hint').addEventListener('click', triggerGigglePulse);
+
+        const btnSound = document.getElementById('btn-sound');
+        btnSound.addEventListener('click', () => {
+            const muted = sfx.toggleMute();
+            btnSound.textContent = muted ? '🔇' : '🔊';
+        });
+
+        const btnToggleZones = document.getElementById('btn-toggle-zones');
+        const zoneTrackerBody = document.getElementById('zone-tracker-body');
+        const zoneChevron = document.getElementById('zone-chevron');
+        btnToggleZones.addEventListener('click', () => {
+            const hidden = zoneTrackerBody.classList.toggle('hidden');
+            zoneChevron.textContent = hidden ? '▶' : '▼';
+        });
+
+        function resetGame(showStart = false) {
+            state.count = 1;
+            state.onesFound = 0;
+            state.celebrating = false;
+            state.bumpCooldown = 0;
+            player.x = 0;
+            player.y = 0;
+            player.z = 0;
+            player.vx = 0;
+            player.vy = 0;
+            player.vz = 0;
+            player.yaw = 0;
+            player.jumpsUsed = 0;
+            player.onGround = true;
+
+            clearRunawayOnes();
+            spawnAllHidingOnes();
+            rebuildPlayerMesh();
+            updateJumpDots();
+            updateHud();
+            equationPillEl.textContent = '1 = One! Bump into obstacles = lose 3 (or stay if under 3) & Ones run away!';
+            document.getElementById('victory-modal').classList.add('hidden');
+            if (showStart) {
+                state.started = false;
+                document.getElementById('start-modal').classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('btn-start').addEventListener('click', () => {
+            sfx.init();
+            state.started = true;
+            document.getElementById('start-modal').classList.add('hidden');
+            updateHud();
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => resetGame(false));
+        document.getElementById('btn-play-again').addEventListener('click', () => resetGame(false));
+        document.getElementById('btn-keep-exploring').addEventListener('click', () => {
+            document.getElementById('victory-modal').classList.add('hidden');
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- 10. MAIN LOOP ---
+        populateWorldDecorAndObstacles();
+        spawnAllHidingOnes();
+        updateHud();
+        updateJumpDots();
+
+        let lastTime = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            if (keys['KeyQ']) camYaw += 1.6 * dt;
+            if (keys['KeyE']) camYaw -= 1.6 * dt;
+
+            if (state.started && !state.mapOpen) {
+                if (state.bumpCooldown > 0) state.bumpCooldown = Math.max(0, state.bumpCooldown - dt);
+                if (state.pulseTimer > 0) {
+                    state.pulseTimer -= dt;
+                    if (state.pulseTimer <= 0) pulsePillEl.classList.add('hidden');
+                }
+
+                let moveForward = 0;
+                let moveRight = 0;
+                if (keys['KeyW'] || keys['ArrowUp']) moveForward += 1;
+                if (keys['KeyS'] || keys['ArrowDown']) moveForward -= 1;
+                if (keys['KeyD'] || keys['ArrowRight']) moveRight += 1;
+                if (keys['KeyA'] || keys['ArrowLeft']) moveRight -= 1;
+
+                if (Math.hypot(joyVec.x, joyVec.y) > 0.08) {
+                    moveRight += joyVec.x;
+                    moveForward -= joyVec.y;
+                }
+
+                const sprinting = sprintHeld || keys['ShiftLeft'] || keys['ShiftRight'];
+                const speed = sprinting ? 64 : 38;
+
+                const forwardX = -Math.sin(camYaw);
+                const forwardZ = -Math.cos(camYaw);
+                const rightX = Math.cos(camYaw);
+                const rightZ = -Math.sin(camYaw);
+
+                let wishX = forwardX * moveForward + rightX * moveRight;
+                let wishZ = forwardZ * moveForward + rightZ * moveRight;
+                const wishLen = Math.hypot(wishX, wishZ);
+                if (wishLen > 0) {
+                    wishX /= wishLen;
+                    wishZ /= wishLen;
+                    player.vx = wishX * speed;
+                    player.vz = wishZ * speed;
+                    const targetYaw = Math.atan2(wishX, wishZ);
+                    player.yaw = targetYaw;
+
+                    if (player.onGround) {
+                        player.stepAccum += speed * dt;
+                        if (player.stepAccum > 14) {
+                            player.stepAccum = 0;
+                            sfx.playFootstep(sprinting);
+                        }
+                    }
+                } else {
+                    player.vx *= Math.pow(0.001, dt);
+                    player.vz *= Math.pow(0.001, dt);
+                }
+
+                // Gravity & jump
+                player.vy -= 58 * dt;
+                player.y += player.vy * dt;
+                if (player.y <= 0) {
+                    player.y = 0;
+                    player.vy = 0;
+                    if (!player.onGround) {
+                        player.onGround = true;
+                        player.jumpsUsed = 0;
+                        updateJumpDots();
+                    }
+                }
+
+                const nextPos = clampToWorld(player.x + player.vx * dt, player.z + player.vz * dt, 24);
+                player.x = nextPos.x;
+                player.z = nextPos.z;
+
+                // Check obstacle collisions (-3 penalty or stay if < 3)
+                const playerRadius = 1.6;
+                for (let i = 0; i < obstacles.length; i++) {
+                    const obs = obstacles[i];
+                    const d = Math.hypot(player.x - obs.x, player.z - obs.z);
+                    if (d < playerRadius + obs.radius) {
+                        handleObstacleBump(obs);
+                        break;
+                    }
+                }
+
+                // Collect hiding Ones
+                for (let i = 0; i < hidingOnes.length; i++) {
+                    const o = hidingOnes[i];
+                    if (o.collected) continue;
+                    o.phase += dt * 4;
+                    o.mesh.position.y = 1.2 + Math.sin(o.phase) * 0.35;
+                    o.mesh.rotation.y += dt * 1.5;
+
+                    if (Math.hypot(player.x - o.x, player.z - o.z) < 4.5 && player.y < 6) {
+                        o.collected = true;
+                        hidingGroup.remove(o.mesh);
+                        state.count += 1;
+                        state.onesFound += 1;
+                        rebuildPlayerMesh();
+                        sfx.playCollect(state.count);
+                        spawnFloatingText('+1!', '#ef2323');
+                        equationPillEl.textContent = `${state.count - 1} + 1 = ${state.count}!`;
+                        updateHud();
+
+                        if (state.onesFound >= TOTAL_ONES && !state.celebrating) {
+                            state.celebrating = true;
+                            sfx.playHundredFanfare();
+                            document.getElementById('victory-modal').classList.remove('hidden');
+                        }
+                    }
+                }
+
+                // Update runaway Ones
+                updateRunawayOnes(dt);
+
+                // Periodic zone badge sync
+                updateHud();
+            }
+
+            player.mesh.position.set(player.x, player.y, player.z);
+            player.mesh.rotation.y = player.yaw;
+
+            // Update camera
+            const horizDist = Math.cos(camPitch) * camDist;
+            const vertDist = Math.sin(camPitch) * camDist;
+            camera.position.set(
+                player.x + Math.sin(camYaw) * horizDist,
+                player.y + 3 + vertDist,
+                player.z + Math.cos(camYaw) * horizDist
+            );
+            camera.lookAt(player.x, player.y + 2.2, player.z);
+
+            if (state.mapOpen) {
+                renderWorldMap();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
