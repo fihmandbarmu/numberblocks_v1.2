@@ -101,10 +101,10 @@
                     </div>
                     <div class="text-xl sm:text-3xl font-bold text-slate-800 leading-tight">
                         <span id="hud-count" class="text-red-500">1</span>
-                        <span class="text-slate-400 text-base sm:text-2xl">/ 1,999</span>
+                        <span class="text-slate-400 text-base sm:text-2xl">Round <span id="hud-round">1</span></span>
                     </div>
                     <div class="text-[11px] sm:text-xs font-bold text-slate-600 mt-0.5 flex flex-wrap gap-x-2">
-                        <span>Ones Found: <span id="hud-ones-found" class="text-red-500">0</span> / 1,999</span>
+                        <span>Ones Found: <span id="hud-ones-found" class="text-red-500">0</span> / <span id="hud-round-target">10</span></span>
                         <span>• Runaways: <span id="hud-runaways-count" class="text-amber-600">0</span></span>
                     </div>
                 </div>
@@ -126,7 +126,7 @@
             <!-- Collapsible Zone Tracker Card -->
             <div class="bg-white/95 backdrop-blur-md rounded-2xl border-4 border-sky-500 numberblock-shadow overflow-hidden">
                 <button id="btn-toggle-zones" class="w-full px-3 py-2 bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs sm:text-sm flex items-center justify-between gap-2 cursor-pointer">
-                    <span>🗺️ Zones (<span id="zones-remaining-total">1,999</span> left)</span>
+                    <span>🗺️ Round Ones (<span id="zones-remaining-total">10</span> left)</span>
                     <span id="zone-chevron">▼</span>
                 </button>
                 <div id="zone-tracker-body" class="p-2.5 flex flex-col gap-1.5 text-xs sm:text-[13px] min-w-[165px] sm:min-w-[205px]">
@@ -254,10 +254,10 @@
                 <span class="w-8 h-8 rounded-lg bg-white border-2 border-red-500 text-red-600 font-bold flex items-center justify-center shadow">10</span>
             </div>
             <h1 class="text-3xl sm:text-4xl font-bold text-slate-800 mb-2">
-                Numberblocks 3D:<br><span class="text-red-500">1,999 Ones Hide &amp; Seek!</span>
+                Numberblocks 3D:<br><span class="text-red-500">Round Hide &amp; Seek!</span>
             </h1>
             <p class="text-slate-600 text-sm sm:text-base mb-4 leading-relaxed">
-                <strong>1,999 ultra-sneaky <span class="text-red-500">Numberblock Ones</span></strong> hide across <strong>6 huge lands</strong> in a <strong>3456×3458</strong> world! Bump into obstacles to lose <strong>3</strong> (if under <strong>3</strong>, you stay!) and the remaining Ones <strong>run away</strong>—catch them before they escape! Press <strong>M</strong> anytime for the <strong>World Map</strong>.
+                Round 1 has <strong>10 hiding <span class="text-red-500">Numberblock Ones</span></strong>. Each new round has <strong>5 more Ones</strong> to find! Halfway through every round, stop and complete an adult-supervised spelling question. Press <strong>M</strong> anytime for the <strong>World Map</strong>.
             </p>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-700 bg-slate-100 p-3 rounded-2xl mb-5 text-left">
                 <div>🌻 Sunny Meadow</div>
@@ -273,17 +273,72 @@
         </div>
     </div>
 
-    <!-- Victory 1,999 Celebration Overlay -->
+    <!-- Mid-Round Adult & Spelling Question -->
+    <div id="mid-round-modal" class="hidden fixed inset-0 bg-sky-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-[60] pointer-events-auto">
+        <div class="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-8 border-8 border-amber-400 shadow-2xl text-center animate-pop">
+            <div class="inline-block px-4 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-sm uppercase tracking-wider mb-2">
+                Halfway Check
+            </div>
+            <h2 class="text-3xl sm:text-4xl font-bold text-slate-800 mb-2">
+                Round <span id="mid-round-number">1</span> Question
+            </h2>
+            <p class="text-slate-600 mb-3">
+                A parent or adult must stay with you for this question.
+            </p>
+            <label class="flex items-center gap-3 bg-slate-100 border-2 border-slate-200 rounded-2xl p-3 mb-3 text-left font-bold text-slate-700">
+                <input id="adult-with-me" type="checkbox" class="w-5 h-5 accent-emerald-600">
+                A parent or adult is here with me
+            </label>
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 mb-3">
+                <p class="text-sm font-bold text-amber-900 mb-1">Type this word:</p>
+                <div id="spelling-word" class="text-3xl sm:text-4xl font-black text-red-500 tracking-wider">ONE</div>
+            </div>
+            <input id="spelling-answer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
+                class="w-full px-4 py-3 mb-3 rounded-2xl border-4 border-sky-300 text-center text-xl font-bold text-slate-800"
+                placeholder="Type the word">
+            <fieldset class="text-left bg-slate-100 border-2 border-slate-200 rounded-2xl p-3 mb-4">
+                <legend class="px-2 font-bold text-slate-700">Did you look up or copy the answer?</legend>
+                <label class="inline-flex items-center gap-2 mr-5 font-bold text-slate-700">
+                    <input type="radio" name="did-look" value="yes" class="accent-red-500"> Yes
+                </label>
+                <label class="inline-flex items-center gap-2 font-bold text-slate-700">
+                    <input type="radio" name="did-look" value="no" class="accent-emerald-600"> No
+                </label>
+            </fieldset>
+            <p id="mid-round-message" class="hidden text-sm font-bold mb-3"></p>
+            <button id="btn-check-spelling" class="numberblock-btn w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xl border-b-4 border-emerald-700 cursor-pointer">
+                Check My Answer
+            </button>
+        </div>
+    </div>
+
+    <!-- Round Complete Overlay -->
+    <div id="round-complete-modal" class="hidden fixed inset-0 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 z-[60] pointer-events-auto">
+        <div class="bg-white/95 rounded-[2rem] max-w-md w-full p-6 sm:p-8 border-8 border-red-500 shadow-2xl text-center animate-pop">
+            <div class="inline-block px-4 py-1 rounded-full bg-red-100 text-red-600 font-bold text-sm uppercase tracking-wider mb-2">
+                Round <span id="completed-round-number">1</span> Complete
+            </div>
+            <h2 class="text-4xl sm:text-5xl font-bold text-red-500 mb-2">GREAT FINDING!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-5">
+                You found all <strong id="completed-round-target">10</strong> Ones. Round <strong id="next-round-number">2</strong> starts with <strong id="next-round-target">15</strong> Ones!
+            </p>
+            <button id="btn-next-round" class="numberblock-btn w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xl border-b-4 border-emerald-700 cursor-pointer">
+                Start Next Round 🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- Celebration Overlay -->
     <div id="victory-modal" class="hidden fixed inset-0 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 z-50 pointer-events-auto">
         <div class="bg-white/95 rounded-[2rem] max-w-md w-full p-6 sm:p-8 border-8 border-red-500 shadow-2xl text-center animate-pop">
             <div class="inline-block px-4 py-1 rounded-full bg-red-100 text-red-600 font-bold text-sm uppercase tracking-wider mb-2">
-                All 1,999 Ones Found!
+                Round Celebration!
             </div>
             <h2 class="text-4xl sm:text-5xl font-bold text-red-500 mb-2">
-                1,999 ONES FOUND!
+                AMAZING FINDING!
             </h2>
             <p class="text-slate-700 text-base sm:text-lg mb-5">
-                UNBELIEVABLE! You tracked down every single one of the <strong>1,999 hiding Numberblock Ones</strong> across the entire <strong>3456×3458</strong> world!
+                UNBELIEVABLE! You found every One in this round!
             </p>
             <div class="flex flex-col sm:flex-row gap-3">
                 <button id="btn-keep-exploring" class="numberblock-btn flex-1 py-3.5 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-bold text-lg border-b-4 border-amber-600 cursor-pointer">
@@ -740,7 +795,11 @@
         const WORLD_D = 3458;
         const HALF_W = WORLD_W / 2;
         const HALF_D = WORLD_D / 2;
-        const TOTAL_ONES = 1999;
+        const ROUND_WORDS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'NUMBERBLOCK', 'SQUARE', 'CIRCLE', 'ROUND', 'EQUAL', 'TEAM'];
+
+        function getRoundTarget(round) {
+            return 10 + ((round - 1) * 5);
+        }
 
         const ZONES = [
             { id: 'meadow', name: 'Sunny Meadow', icon: '🌻', xMin: -HALF_W, xMax: -HALF_W / 3, zMin: -HALF_D, zMax: 0, color: 0x86efac, mapColor: '#86efac', count: 334 },
@@ -887,7 +946,7 @@
             });
         }
 
-        // Hiding Ones (1,999 total)
+        // Hiding Ones for the current round
         const hidingOnes = [];
         const hidingGroup = new THREE.Group();
         scene.add(hidingGroup);
@@ -914,8 +973,9 @@
             }
 
             let idCounter = 1;
-            ZONES.forEach(zDef => {
-                for (let i = 0; i < zDef.count; i++) {
+            const roundTarget = getRoundTarget(state.round);
+            for (let i = 0; i < roundTarget; i++) {
+                const zDef = ZONES[i % ZONES.length];
                     const x = zDef.xMin + 35 + rand() * (zDef.xMax - zDef.xMin - 70);
                     const z = zDef.zMin + 35 + rand() * (zDef.zMax - zDef.zMin - 70);
                     const mesh = new THREE.Mesh(oneCubeGeom, oneMat);
@@ -931,8 +991,7 @@
                         mesh,
                         phase: rand() * Math.PI * 2
                     });
-                }
-            });
+            }
         }
 
         function spawnRunawayOnes(amount) {
@@ -979,6 +1038,10 @@
             started: false,
             mapOpen: false,
             celebrating: false,
+            round: 1,
+            midChallengePassed: false,
+            midChallengeOpen: false,
+            roundCompleteOpen: false,
             count: 1,
             onesFound: 0,
             bumpCooldown: 0,
@@ -1013,6 +1076,8 @@
 
         // --- 6. UI & FLOATING POPUPS ---
         const hudCountEl = document.getElementById('hud-count');
+        const hudRoundEl = document.getElementById('hud-round');
+        const hudRoundTargetEl = document.getElementById('hud-round-target');
         const hudOnesFoundEl = document.getElementById('hud-ones-found');
         const hudRunawaysCountEl = document.getElementById('hud-runaways-count');
         const hudBadgeEl = document.getElementById('hud-numberling-badge');
@@ -1054,6 +1119,8 @@
 
         function updateHud() {
             hudCountEl.textContent = String(state.count);
+            hudRoundEl.textContent = String(state.round);
+            hudRoundTargetEl.textContent = String(getRoundTarget(state.round));
             hudOnesFoundEl.textContent = String(state.onesFound);
             updateRunawaysHud();
 
@@ -1077,7 +1144,7 @@
                 }
             }
 
-            const remainingTotal = Math.max(0, TOTAL_ONES - state.onesFound);
+            const remainingTotal = Math.max(0, getRoundTarget(state.round) - state.onesFound);
             zonesRemainingTotalEl.textContent = String(remainingTotal);
 
             zoneTrackerBodyEl.innerHTML = '';
@@ -1093,6 +1160,74 @@
         function updateJumpDots() {
             const left = Math.max(0, player.maxJumps - player.jumpsUsed);
             jumpDotsEl.textContent = '●'.repeat(left) + '○'.repeat(player.maxJumps - left);
+        }
+
+        function openMidRoundChallenge() {
+            if (state.midChallengePassed || state.midChallengeOpen) return;
+            const midpoint = Math.ceil(getRoundTarget(state.round) / 2);
+            if (state.onesFound < midpoint) return;
+
+            state.midChallengeOpen = true;
+            document.getElementById('mid-round-number').textContent = String(state.round);
+            document.getElementById('spelling-word').textContent = ROUND_WORDS[(state.round - 1) % ROUND_WORDS.length];
+            document.getElementById('adult-with-me').checked = false;
+            document.getElementById('spelling-answer').value = '';
+            document.querySelectorAll('input[name="did-look"]').forEach(input => input.checked = false);
+            const message = document.getElementById('mid-round-message');
+            message.className = 'hidden text-sm font-bold mb-3';
+            message.textContent = '';
+            document.getElementById('mid-round-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('spelling-answer').focus(), 50);
+        }
+
+        function checkMidRoundAnswer() {
+            const answerEl = document.getElementById('spelling-answer');
+            const word = document.getElementById('spelling-word').textContent.trim().toUpperCase();
+            const answer = answerEl.value.trim().toUpperCase();
+            const adultPresent = document.getElementById('adult-with-me').checked;
+            const didLook = document.querySelector('input[name="did-look"]:checked');
+            const message = document.getElementById('mid-round-message');
+
+            if (!adultPresent) {
+                message.textContent = 'Stay here: a parent or adult must be with you.';
+                message.className = 'text-sm font-bold mb-3 text-red-600';
+                return;
+            }
+            if (!didLook) {
+                message.textContent = 'Stay here: answer the "Did you look?" question.';
+                message.className = 'text-sm font-bold mb-3 text-red-600';
+                return;
+            }
+            if (answer !== word) {
+                message.textContent = 'Stay here: spell the word correctly before continuing.';
+                message.className = 'text-sm font-bold mb-3 text-red-600';
+                answerEl.select();
+                return;
+            }
+            if (didLook.value === 'yes') {
+                message.textContent = 'Stay here: you looked for the answer. Try again without looking.';
+                message.className = 'text-sm font-bold mb-3 text-red-600';
+                return;
+            }
+
+            state.midChallengePassed = true;
+            state.midChallengeOpen = false;
+            document.getElementById('mid-round-modal').classList.add('hidden');
+            equationPillEl.textContent = 'Question passed! Keep finding the remaining Ones!';
+            sfx.playTenFanfare();
+        }
+
+        function openRoundComplete() {
+            if (state.roundCompleteOpen) return;
+            state.roundCompleteOpen = true;
+            const target = getRoundTarget(state.round);
+            const nextRound = state.round + 1;
+            document.getElementById('completed-round-number').textContent = String(state.round);
+            document.getElementById('completed-round-target').textContent = String(target);
+            document.getElementById('next-round-number').textContent = String(nextRound);
+            document.getElementById('next-round-target').textContent = String(getRoundTarget(nextRound));
+            document.getElementById('round-complete-modal').classList.remove('hidden');
+            sfx.playHundredFanfare();
         }
 
         // --- 7. BUMP PENALTY (-3), LESS-THAN-3 STAY RULE & RUNAWAY ONES ---
@@ -1127,7 +1262,7 @@
             }
 
             // Remaining Ones get spooked and run away (spawn runaway Ones to catch!)
-            const remainingHiding = Math.max(0, TOTAL_ONES - state.onesFound);
+            const remainingHiding = Math.max(0, getRoundTarget(state.round) - state.onesFound);
             if (remainingHiding > 0) {
                 const toSpawn = Math.min(8, remainingHiding, Math.max(2, state.count));
                 spawnRunawayOnes(toSpawn);
@@ -1156,6 +1291,8 @@
                     spawnFloatingText('Caught +1!', '#16a34a');
                     equationPillEl.textContent = `Caught a runaway One! Now ${state.count}!`;
                     updateHud();
+                    openMidRoundChallenge();
+                    if (state.onesFound >= getRoundTarget(state.round) && state.midChallengePassed) openRoundComplete();
                     continue;
                 }
 
@@ -1465,6 +1602,10 @@
         function resetGame(showStart = false) {
             state.count = 1;
             state.onesFound = 0;
+            state.round = 1;
+            state.midChallengePassed = false;
+            state.midChallengeOpen = false;
+            state.roundCompleteOpen = false;
             state.celebrating = false;
             state.bumpCooldown = 0;
             player.x = 0;
@@ -1484,6 +1625,8 @@
             updateHud();
             equationPillEl.textContent = '1 = One! Bump into obstacles = lose 3 (or stay if under 3) & Ones run away!';
             document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('mid-round-modal').classList.add('hidden');
+            document.getElementById('round-complete-modal').classList.add('hidden');
             if (showStart) {
                 state.started = false;
                 document.getElementById('start-modal').classList.remove('hidden');
@@ -1494,6 +1637,32 @@
             sfx.init();
             state.started = true;
             document.getElementById('start-modal').classList.add('hidden');
+            updateHud();
+        });
+
+        document.getElementById('btn-check-spelling').addEventListener('click', checkMidRoundAnswer);
+        document.getElementById('spelling-answer').addEventListener('keydown', event => {
+            if (event.key === 'Enter') checkMidRoundAnswer();
+        });
+        document.getElementById('btn-next-round').addEventListener('click', () => {
+            state.round += 1;
+            state.count = 1;
+            state.onesFound = 0;
+            state.midChallengePassed = false;
+            state.midChallengeOpen = false;
+            state.roundCompleteOpen = false;
+            clearRunawayOnes();
+            spawnAllHidingOnes();
+            rebuildPlayerMesh();
+            player.x = 0;
+            player.y = 0;
+            player.z = 0;
+            player.vx = 0;
+            player.vz = 0;
+            player.yaw = 0;
+            document.getElementById('round-complete-modal').classList.add('hidden');
+            equationPillEl.textContent = `Round ${state.round} started! Find ${getRoundTarget(state.round)} Ones!`;
+            updateJumpDots();
             updateHud();
         });
 
@@ -1524,7 +1693,7 @@
             if (keys['KeyQ']) camYaw += 1.6 * dt;
             if (keys['KeyE']) camYaw -= 1.6 * dt;
 
-            if (state.started && !state.mapOpen) {
+            if (state.started && !state.mapOpen && !state.midChallengeOpen && !state.roundCompleteOpen) {
                 if (state.bumpCooldown > 0) state.bumpCooldown = Math.max(0, state.bumpCooldown - dt);
                 if (state.pulseTimer > 0) {
                     state.pulseTimer -= dt;
@@ -1620,12 +1789,8 @@
                         spawnFloatingText('+1!', '#ef2323');
                         equationPillEl.textContent = `${state.count - 1} + 1 = ${state.count}!`;
                         updateHud();
-
-                        if (state.onesFound >= TOTAL_ONES && !state.celebrating) {
-                            state.celebrating = true;
-                            sfx.playHundredFanfare();
-                            document.getElementById('victory-modal').classList.remove('hidden');
-                        }
+                        openMidRoundChallenge();
+                        if (state.onesFound >= getRoundTarget(state.round) && state.midChallengePassed) openRoundComplete();
                     }
                 }
 

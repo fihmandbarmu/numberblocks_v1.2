@@ -7,8 +7,8 @@ Still more to come
 
 Anyways these are the instructions
 
-1. You MUST do this with an adult(UNLESS YOU ARE ONE)
+1. You MUST do this with an adult (UNLESS YOU ARE ONE)
 2. No telling lies in the break of each round
-3. if you do not type the right word you will not get to go to the next round
+3. If you do not type the right word or tell the truth about looking, you stay on the same round.
 
-   It shows a did you look when you type diesplay if your parent says no it will make you stay at the same round.
+Round 1 has 10 Ones to find. Each later round has 5 more Ones than the round before it. Halfway through each round, type the displayed word with a parent or adult present. The game asks whether you looked up or copied the answer.
