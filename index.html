@@ -310,11 +310,18 @@
                 Lives: <span id="challenge-lives" class="text-rose-600">5</span>
             </p>
             <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 mb-3">
-                <p class="text-sm font-bold text-amber-900 mb-1">Click the letters:</p>
+                <p class="text-sm font-bold text-amber-900 mb-1">Type the displayed letters:</p>
                 <div id="challenge-target" class="text-3xl sm:text-4xl font-black text-red-500 tracking-[0.35em]">A</div>
                 <div id="challenge-progress" class="mt-2 text-lg font-black text-slate-500 tracking-[0.35em]">_</div>
             </div>
-            <div id="letter-keyboard" class="grid grid-cols-7 gap-1.5 mb-4"></div>
+            <label for="challenge-input" class="sr-only">Type the displayed letters</label>
+            <input id="challenge-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                inputmode="text" enterkeyhint="done" maxlength="10"
+                class="w-full rounded-2xl border-4 border-sky-300 px-4 py-3 mb-2 text-center text-xl font-bold uppercase text-slate-800"
+                placeholder="Type here">
+            <button id="btn-phone-keyboard" type="button" class="numberblock-btn w-full rounded-2xl border-b-4 border-sky-700 bg-sky-500 hover:bg-sky-400 px-4 py-3 mb-3 text-white font-bold cursor-pointer">
+                📱 Enable phone keyboard
+            </button>
             <p id="mid-round-message" class="hidden text-sm font-bold mb-3"></p>
         </div>
     </div>
@@ -1201,23 +1208,11 @@
             document.getElementById('challenge-lives').textContent = String(state.lives);
             document.getElementById('challenge-target').textContent = target;
             document.getElementById('challenge-progress').textContent = '_'.repeat(target.length);
+            document.getElementById('challenge-input').value = '';
             const message = document.getElementById('mid-round-message');
             message.className = 'hidden text-sm font-bold mb-3';
             message.textContent = '';
             document.getElementById('mid-round-modal').classList.remove('hidden');
-        }
-
-        function buildLetterKeyboard() {
-            const keyboard = document.getElementById('letter-keyboard');
-            keyboard.innerHTML = '';
-            'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(letter => {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.textContent = letter;
-                button.className = 'numberblock-btn min-h-10 rounded-xl border-b-4 border-sky-700 bg-sky-500 hover:bg-sky-400 text-white font-black text-sm sm:text-base cursor-pointer';
-                button.addEventListener('click', () => typeChallengeLetter(letter));
-                keyboard.appendChild(button);
-            });
         }
 
         function typeChallengeLetter(letter) {
@@ -1575,7 +1570,7 @@
                 toggleWorldMap(false);
                 return;
             }
-            if (state.midChallengeOpen && /^[A-Z]$/.test(e.key.toUpperCase())) {
+            if (state.midChallengeOpen && e.target.id !== 'challenge-input' && /^[A-Z]$/.test(e.key.toUpperCase())) {
                 e.preventDefault();
                 typeChallengeLetter(e.key.toUpperCase());
                 return;
@@ -1745,7 +1740,18 @@
             });
         });
         document.querySelector('.difficulty-btn[data-difficulty="easy"]').classList.add('ring-4', 'ring-sky-500');
-        buildLetterKeyboard();
+        const challengeInput = document.getElementById('challenge-input');
+        challengeInput.addEventListener('input', () => {
+            const letters = challengeInput.value.toUpperCase().replace(/[^A-Z]/g, '');
+            challengeInput.value = '';
+            for (const letter of letters) {
+                if (!state.midChallengeOpen || state.lives <= 0) break;
+                typeChallengeLetter(letter);
+            }
+        });
+        document.getElementById('btn-phone-keyboard').addEventListener('click', () => {
+            challengeInput.focus();
+        });
         document.getElementById('btn-next-round').addEventListener('click', () => {
             state.round += 1;
             state.count = 1;
