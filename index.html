@@ -55,6 +55,14 @@
         .animate-pop {
             animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
         }
+        @keyframes wallBump {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-12px); }
+            40%, 80% { transform: translateX(12px); }
+        }
+        .wall-bump {
+            animation: wallBump 0.28s ease-in-out;
+        }
         .floating-plus {
             position: absolute;
             pointer-events: none;
@@ -106,6 +114,7 @@
                     <div class="text-[11px] sm:text-xs font-bold text-slate-600 mt-0.5 flex flex-wrap gap-x-2">
                         <span>Ones Found: <span id="hud-ones-found" class="text-red-500">0</span> / <span id="hud-round-target">10</span></span>
                         <span>• Runaways: <span id="hud-runaways-count" class="text-amber-600">0</span></span>
+                        <span id="hud-lives-row" class="text-rose-700">Lives: <span id="hud-lives">5</span></span>
                     </div>
                 </div>
             </div>
@@ -113,7 +122,7 @@
             <!-- Equation & Proximity Pulse Pill -->
             <div class="flex flex-wrap gap-1.5">
                 <div id="equation-pill" class="bg-amber-300/95 border-2 border-amber-500 text-amber-950 font-bold text-xs sm:text-sm px-3.5 py-1 rounded-2xl shadow-md">
-                    1 = One! Bump into obstacles = lose 3 (or stay if under 3) &amp; Ones run away!
+                    Find Ones, choose a level, and catch 5 when you complete each letter challenge!
                 </div>
                 <div id="pulse-pill" class="hidden bg-indigo-600/95 border-2 border-indigo-300 text-white font-bold text-xs sm:text-sm px-3.5 py-1 rounded-2xl shadow-md">
                     📡 Listening...
@@ -257,8 +266,23 @@
                 Numberblocks 3D:<br><span class="text-red-500">Round Hide &amp; Seek!</span>
             </h1>
             <p class="text-slate-600 text-sm sm:text-base mb-4 leading-relaxed">
-                Round 1 has <strong>10 hiding <span class="text-red-500">Numberblock Ones</span></strong>. Each new round has <strong>5 more Ones</strong> to find! Halfway through every round, stop and complete an adult-supervised spelling question. Press <strong>M</strong> anytime for the <strong>World Map</strong>.
+                Round 1 has <strong>10 hiding <span class="text-red-500">Numberblock Ones</span></strong>. Choose a level, then click the displayed letters halfway through each round. A correct answer automatically catches 5 Ones!
             </p>
+            <p id="game-status" class="hidden mb-3 rounded-xl bg-rose-100 p-2 font-bold text-rose-700"></p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4">
+                <button type="button" data-difficulty="easy" class="difficulty-btn numberblock-btn rounded-2xl border-4 border-emerald-400 bg-emerald-100 p-3 text-left font-bold text-emerald-900 cursor-pointer">
+                    <span class="block text-lg">Easy</span>
+                    <span class="text-xs">5 lives · 1 letter</span>
+                </button>
+                <button type="button" data-difficulty="medium" class="difficulty-btn numberblock-btn rounded-2xl border-4 border-amber-300 bg-amber-100 p-3 text-left font-bold text-amber-900 cursor-pointer">
+                    <span class="block text-lg">Medium</span>
+                    <span class="text-xs">3 lives · 1 or 2 letters</span>
+                </button>
+                <button type="button" data-difficulty="hard" class="difficulty-btn numberblock-btn rounded-2xl border-4 border-red-400 bg-red-100 p-3 text-left font-bold text-red-900 cursor-pointer">
+                    <span class="block text-lg">Hard</span>
+                    <span class="text-xs">1 life · 10 letters</span>
+                </button>
+            </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-bold text-slate-700 bg-slate-100 p-3 rounded-2xl mb-5 text-left">
                 <div>🌻 Sunny Meadow</div>
                 <div>🌲 Whispering Forest</div>
@@ -273,42 +297,25 @@
         </div>
     </div>
 
-    <!-- Mid-Round Adult & Spelling Question -->
+    <!-- Mid-Round Letter Challenge -->
     <div id="mid-round-modal" class="hidden fixed inset-0 bg-sky-950/70 backdrop-blur-sm flex items-center justify-center p-4 z-[60] pointer-events-auto">
         <div class="bg-white rounded-[2rem] max-w-md w-full p-6 sm:p-8 border-8 border-amber-400 shadow-2xl text-center animate-pop">
             <div class="inline-block px-4 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-sm uppercase tracking-wider mb-2">
-                Halfway Check
+                <span id="challenge-difficulty">Easy</span> Letter Challenge
             </div>
             <h2 class="text-3xl sm:text-4xl font-bold text-slate-800 mb-2">
                 Round <span id="mid-round-number">1</span> Question
             </h2>
-            <p class="text-slate-600 mb-3">
-                A parent or adult must stay with you for this question.
+            <p class="text-slate-600 mb-3 font-bold">
+                Lives: <span id="challenge-lives" class="text-rose-600">5</span>
             </p>
-            <label class="flex items-center gap-3 bg-slate-100 border-2 border-slate-200 rounded-2xl p-3 mb-3 text-left font-bold text-slate-700">
-                <input id="adult-with-me" type="checkbox" class="w-5 h-5 accent-emerald-600">
-                A parent or adult is here with me
-            </label>
             <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 mb-3">
-                <p class="text-sm font-bold text-amber-900 mb-1">Type this word:</p>
-                <div id="spelling-word" class="text-3xl sm:text-4xl font-black text-red-500 tracking-wider">ONE</div>
+                <p class="text-sm font-bold text-amber-900 mb-1">Click the letters:</p>
+                <div id="challenge-target" class="text-3xl sm:text-4xl font-black text-red-500 tracking-[0.35em]">A</div>
+                <div id="challenge-progress" class="mt-2 text-lg font-black text-slate-500 tracking-[0.35em]">_</div>
             </div>
-            <input id="spelling-answer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
-                class="w-full px-4 py-3 mb-3 rounded-2xl border-4 border-sky-300 text-center text-xl font-bold text-slate-800"
-                placeholder="Type the word">
-            <fieldset class="text-left bg-slate-100 border-2 border-slate-200 rounded-2xl p-3 mb-4">
-                <legend class="px-2 font-bold text-slate-700">Did you look up or copy the answer?</legend>
-                <label class="inline-flex items-center gap-2 mr-5 font-bold text-slate-700">
-                    <input type="radio" name="did-look" value="yes" class="accent-red-500"> Yes
-                </label>
-                <label class="inline-flex items-center gap-2 font-bold text-slate-700">
-                    <input type="radio" name="did-look" value="no" class="accent-emerald-600"> No
-                </label>
-            </fieldset>
+            <div id="letter-keyboard" class="grid grid-cols-7 gap-1.5 mb-4"></div>
             <p id="mid-round-message" class="hidden text-sm font-bold mb-3"></p>
-            <button id="btn-check-spelling" class="numberblock-btn w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xl border-b-4 border-emerald-700 cursor-pointer">
-                Check My Answer
-            </button>
         </div>
     </div>
 
@@ -796,6 +803,11 @@
         const HALF_W = WORLD_W / 2;
         const HALF_D = WORLD_D / 2;
         const ROUND_WORDS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'NUMBERBLOCK', 'SQUARE', 'CIRCLE', 'ROUND', 'EQUAL', 'TEAM'];
+        const DIFFICULTIES = {
+            easy: { name: 'Easy', lives: 5, letters: 1 },
+            medium: { name: 'Medium', lives: 3, letters: null },
+            hard: { name: 'Hard', lives: 1, letters: 10 }
+        };
 
         function getRoundTarget(round) {
             return 10 + ((round - 1) * 5);
@@ -1039,6 +1051,10 @@
             mapOpen: false,
             celebrating: false,
             round: 1,
+            difficulty: 'easy',
+            lives: 5,
+            challengeTarget: '',
+            challengeIndex: 0,
             midChallengePassed: false,
             midChallengeOpen: false,
             roundCompleteOpen: false,
@@ -1080,6 +1096,7 @@
         const hudRoundTargetEl = document.getElementById('hud-round-target');
         const hudOnesFoundEl = document.getElementById('hud-ones-found');
         const hudRunawaysCountEl = document.getElementById('hud-runaways-count');
+        const hudLivesEl = document.getElementById('hud-lives');
         const hudBadgeEl = document.getElementById('hud-numberling-badge');
         const hudZoneBadgeEl = document.getElementById('hud-zone-badge');
         const equationPillEl = document.getElementById('equation-pill');
@@ -1122,6 +1139,7 @@
             hudRoundEl.textContent = String(state.round);
             hudRoundTargetEl.textContent = String(getRoundTarget(state.round));
             hudOnesFoundEl.textContent = String(state.onesFound);
+            hudLivesEl.textContent = String(state.lives);
             updateRunawaysHud();
 
             hudBadgeEl.textContent = String(state.count);
@@ -1169,52 +1187,120 @@
 
             state.midChallengeOpen = true;
             document.getElementById('mid-round-number').textContent = String(state.round);
-            document.getElementById('spelling-word').textContent = ROUND_WORDS[(state.round - 1) % ROUND_WORDS.length];
-            document.getElementById('adult-with-me').checked = false;
-            document.getElementById('spelling-answer').value = '';
-            document.querySelectorAll('input[name="did-look"]').forEach(input => input.checked = false);
+            const difficulty = DIFFICULTIES[state.difficulty];
+            let length = difficulty.letters;
+            if (length === null) length = Math.random() < 0.5 ? 1 : 2;
+            const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            let target = '';
+            for (let i = 0; i < length; i++) {
+                target += alphabet[Math.floor(Math.random() * alphabet.length)];
+            }
+            state.challengeTarget = target;
+            state.challengeIndex = 0;
+            document.getElementById('challenge-difficulty').textContent = difficulty.name;
+            document.getElementById('challenge-lives').textContent = String(state.lives);
+            document.getElementById('challenge-target').textContent = target;
+            document.getElementById('challenge-progress').textContent = '_'.repeat(target.length);
             const message = document.getElementById('mid-round-message');
             message.className = 'hidden text-sm font-bold mb-3';
             message.textContent = '';
             document.getElementById('mid-round-modal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('spelling-answer').focus(), 50);
         }
 
-        function checkMidRoundAnswer() {
-            const answerEl = document.getElementById('spelling-answer');
-            const word = document.getElementById('spelling-word').textContent.trim().toUpperCase();
-            const answer = answerEl.value.trim().toUpperCase();
-            const adultPresent = document.getElementById('adult-with-me').checked;
-            const didLook = document.querySelector('input[name="did-look"]:checked');
+        function buildLetterKeyboard() {
+            const keyboard = document.getElementById('letter-keyboard');
+            keyboard.innerHTML = '';
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(letter => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = letter;
+                button.className = 'numberblock-btn min-h-10 rounded-xl border-b-4 border-sky-700 bg-sky-500 hover:bg-sky-400 text-white font-black text-sm sm:text-base cursor-pointer';
+                button.addEventListener('click', () => typeChallengeLetter(letter));
+                keyboard.appendChild(button);
+            });
+        }
+
+        function typeChallengeLetter(letter) {
+            if (!state.midChallengeOpen) return;
             const message = document.getElementById('mid-round-message');
-
-            if (!adultPresent) {
-                message.textContent = 'Stay here: a parent or adult must be with you.';
+            const expected = state.challengeTarget[state.challengeIndex];
+            if (letter !== expected) {
+                loseChallengeLife();
+                message.textContent = 'Wrong letter — bump into the wall!';
                 message.className = 'text-sm font-bold mb-3 text-red-600';
-                return;
-            }
-            if (!didLook) {
-                message.textContent = 'Stay here: answer the "Did you look?" question.';
-                message.className = 'text-sm font-bold mb-3 text-red-600';
-                return;
-            }
-            if (answer !== word) {
-                message.textContent = 'Stay here: spell the word correctly before continuing.';
-                message.className = 'text-sm font-bold mb-3 text-red-600';
-                answerEl.select();
-                return;
-            }
-            if (didLook.value === 'yes') {
-                message.textContent = 'Stay here: you looked for the answer. Try again without looking.';
-                message.className = 'text-sm font-bold mb-3 text-red-600';
+                const challengeCard = document.querySelector('#mid-round-modal > div');
+                challengeCard.classList.remove('wall-bump');
+                void challengeCard.offsetWidth;
+                challengeCard.classList.add('wall-bump');
                 return;
             }
 
+            state.challengeIndex += 1;
+            const progress = state.challengeTarget
+                .split('')
+                .map((ch, index) => index < state.challengeIndex ? ch : '_')
+                .join('');
+            document.getElementById('challenge-progress').textContent = progress;
+            message.textContent = state.challengeIndex === state.challengeTarget.length ? 'Perfect! 5 Ones caught!' : 'Correct — keep going!';
+            message.className = 'text-sm font-bold mb-3 text-emerald-600';
+
+            if (state.challengeIndex === state.challengeTarget.length) {
+                setTimeout(passLetterChallenge, 350);
+            }
+        }
+
+        function loseChallengeLife() {
+            state.lives = Math.max(0, state.lives - 1);
+            document.getElementById('challenge-lives').textContent = String(state.lives);
+            updateHud();
+            spawnFloatingText('-1 Life', '#dc2626');
+            state.bumpCooldown = 0.8;
+            sfx.playBump();
+
+            if (state.lives <= 0) {
+                resetGame(true);
+                const status = document.getElementById('game-status');
+                status.textContent = 'Out of lives! Choose a level to try again.';
+                status.classList.remove('hidden');
+            }
+        }
+
+        function passLetterChallenge() {
+            if (!state.midChallengeOpen) return;
             state.midChallengePassed = true;
             state.midChallengeOpen = false;
             document.getElementById('mid-round-modal').classList.add('hidden');
-            equationPillEl.textContent = 'Question passed! Keep finding the remaining Ones!';
+            catchFiveOnes();
+            equationPillEl.textContent = 'Perfect letters! 5 Ones caught automatically!';
             sfx.playTenFanfare();
+            openRoundCompleteIfFinished();
+        }
+
+        function catchFiveOnes() {
+            let caught = 0;
+            for (let i = 0; i < hidingOnes.length && caught < 5; i++) {
+                const one = hidingOnes[i];
+                if (one.collected) continue;
+                one.collected = true;
+                hidingGroup.remove(one.mesh);
+                caught += 1;
+            }
+            const target = getRoundTarget(state.round);
+            const room = Math.max(0, target - state.onesFound);
+            caught = Math.min(caught, room);
+            if (caught > 0) {
+                state.count = Math.min(100, state.count + caught);
+                state.onesFound = Math.min(target, state.onesFound + caught);
+                rebuildPlayerMesh();
+                spawnFloatingText(`+${caught}!`, '#ef2323');
+                updateHud();
+            }
+        }
+
+        function openRoundCompleteIfFinished() {
+            if (state.onesFound >= getRoundTarget(state.round) && state.midChallengePassed) {
+                openRoundComplete();
+            }
         }
 
         function openRoundComplete() {
@@ -1489,6 +1575,11 @@
                 toggleWorldMap(false);
                 return;
             }
+            if (state.midChallengeOpen && /^[A-Z]$/.test(e.key.toUpperCase())) {
+                e.preventDefault();
+                typeChallengeLetter(e.key.toUpperCase());
+                return;
+            }
             if (!state.started || state.mapOpen) return;
 
             if (code === 'Space') {
@@ -1603,6 +1694,7 @@
             state.count = 1;
             state.onesFound = 0;
             state.round = 1;
+            state.lives = DIFFICULTIES[state.difficulty].lives;
             state.midChallengePassed = false;
             state.midChallengeOpen = false;
             state.roundCompleteOpen = false;
@@ -1623,7 +1715,7 @@
             rebuildPlayerMesh();
             updateJumpDots();
             updateHud();
-            equationPillEl.textContent = '1 = One! Bump into obstacles = lose 3 (or stay if under 3) & Ones run away!';
+            equationPillEl.textContent = 'Find Ones, choose a level, and catch 5 when you complete each letter challenge!';
             document.getElementById('victory-modal').classList.add('hidden');
             document.getElementById('mid-round-modal').classList.add('hidden');
             document.getElementById('round-complete-modal').classList.add('hidden');
@@ -1637,17 +1729,28 @@
             sfx.init();
             state.started = true;
             document.getElementById('start-modal').classList.add('hidden');
+            document.getElementById('game-status').classList.add('hidden');
             updateHud();
         });
 
-        document.getElementById('btn-check-spelling').addEventListener('click', checkMidRoundAnswer);
-        document.getElementById('spelling-answer').addEventListener('keydown', event => {
-            if (event.key === 'Enter') checkMidRoundAnswer();
+        document.querySelectorAll('.difficulty-btn').forEach(button => {
+            button.addEventListener('click', () => {
+                document.querySelectorAll('.difficulty-btn').forEach(item => {
+                    item.classList.remove('ring-4', 'ring-sky-500');
+                });
+                button.classList.add('ring-4', 'ring-sky-500');
+                state.difficulty = button.dataset.difficulty;
+                state.lives = DIFFICULTIES[state.difficulty].lives;
+                updateHud();
+            });
         });
+        document.querySelector('.difficulty-btn[data-difficulty="easy"]').classList.add('ring-4', 'ring-sky-500');
+        buildLetterKeyboard();
         document.getElementById('btn-next-round').addEventListener('click', () => {
             state.round += 1;
             state.count = 1;
             state.onesFound = 0;
+            state.lives = DIFFICULTIES[state.difficulty].lives;
             state.midChallengePassed = false;
             state.midChallengeOpen = false;
             state.roundCompleteOpen = false;
